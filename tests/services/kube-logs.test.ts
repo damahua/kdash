@@ -1,16 +1,15 @@
 // tests/services/kube-logs.test.ts
-
+import { jest, describe, it, expect, beforeEach } from '@jest/globals';
 import { EventEmitter } from 'events';
-import { KubeLogStream } from '../../src/services/kube-logs.js';
 
-// ── Mock child_process ────────────────────────────────────────────────────────
-
-jest.mock('child_process', () => ({
-  spawn: jest.fn(),
+// ESM-compatible mock
+const mockSpawn = jest.fn();
+jest.unstable_mockModule('child_process', () => ({
+  spawn: mockSpawn,
 }));
 
-import { spawn as spawnImport } from 'child_process';
-const mockSpawn = spawnImport as jest.Mock;
+// Dynamic import AFTER mock registration
+const { KubeLogStream } = await import('../../src/services/kube-logs.js');
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 

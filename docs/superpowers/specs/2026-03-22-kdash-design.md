@@ -227,7 +227,8 @@ When live, auto-scrolls to bottom. When paused, free scrolling.
   2. Runs `kubectl describe <selected-resource>` behind the scenes
   3. Describe output is truncated to 8KB max (tail — keeps the most recent events/conditions which are typically most relevant)
   4. User types question, presses Enter
-  5. Spawns `claude -p` with the prompt assembled as: `"Given this Kubernetes resource:\n\n<describe output>\n\nQuestion: <user question>"`
+  5. Pipes the assembled prompt via stdin to `claude -p` (avoids shell argument length limits): `echo "<prompt>" | claude -p`
+     Prompt format: `"Given this Kubernetes resource:\n\n<describe output>\n\nQuestion: <user question>"`
   6. Response streams into the scrollable panel (mode switches to `panel`)
   7. Press `a` again for follow-up — rolling context window of last 5 Q&A pairs prepended to the prompt. When context exceeds 16KB total, oldest pairs are dropped.
   8. `Esc` closes the panel (mode returns to `normal`)
@@ -362,17 +363,33 @@ kdash/
 Minikube with sample workloads across multiple namespaces:
 
 ```bash
-minikube start
+minikube start  # on Apple Silicon: minikube start --driver=docker
 
 # Create namespaces
 kubectl create namespace staging
 kubectl create namespace production
 
 # Deploy varied workloads
-kubectl create deployment nginx --image=nginx -n staging --replicas=3
+kubectl create deployment nginx --image=nginx -n staging
+kubectl scale deployment nginx --replicas=3 -n staging
 kubectl create deployment redis --image=redis -n staging
-kubectl create deployment api --image=nginx -n production --replicas=5
+kubectl create deployment api --image=nginx -n production
+kubectl scale deployment api --replicas=5 -n production
+
+# StatefulSet with required headless service
 kubectl apply -n production -f - <<'EOF'
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+spec:
+  clusterIP: None
+  selector:
+    app: db
+  ports:
+  - port: 5432
+    targetPort: 5432
+---
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

@@ -12,17 +12,20 @@ export function SelectList({ items, selectedIndex, onSelect: _onSelect, title }:
   return (
     <Box flexDirection="column">
       {title && (
-        <Text color="cyan" bold>
-          {title}
-        </Text>
+        <Box marginBottom={1}>
+          <Text color="#61dafb" bold>{title}</Text>
+        </Box>
       )}
       {items.map((item, i) => {
         const isSelected = i === selectedIndex;
         return (
           <Box key={i}>
-            <Text color={isSelected ? 'cyan' : 'white'} bold={isSelected}>
-              {isSelected ? '▸ ' : '  '}
-              {item}
+            <Text
+              color={isSelected ? '#ffffff' : '#888'}
+              backgroundColor={isSelected ? '#1a3a5c' : undefined}
+              bold={isSelected}
+            >
+              {isSelected ? ' ▸ ' : '   '}{item}{'  '}
             </Text>
           </Box>
         );

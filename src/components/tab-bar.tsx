@@ -8,15 +8,25 @@ interface TabBarProps {
 
 export function TabBar({ tabs, activeIndex }: TabBarProps) {
   return (
-    <Box flexDirection="row" gap={1}>
+    <Box flexDirection="row">
       {tabs.map((tab, i) => {
         const isActive = i === activeIndex;
         return (
-          <Box key={tab.label}>
-            <Text color={isActive ? 'cyan' : 'gray'} bold={isActive}>
-              {isActive ? '▸' : ' '}{i + 1} {tab.shortLabel}
-            </Text>
-          </Box>
+          <React.Fragment key={tab.label}>
+            {isActive ? (
+              <Box>
+                <Text color="#1a1a2e" backgroundColor="#61dafb" bold>
+                  {' '}{i + 1}:{tab.shortLabel}{' '}
+                </Text>
+              </Box>
+            ) : (
+              <Box>
+                <Text color="#666">
+                  {' '}{i + 1}:{tab.shortLabel}{' '}
+                </Text>
+              </Box>
+            )}
+          </React.Fragment>
         );
       })}
     </Box>

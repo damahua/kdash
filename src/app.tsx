@@ -177,7 +177,12 @@ function AppContent({ client }: { client: KubeClient }) {
         activeTabLabel={currentTab?.label ?? ''}
         navigationStack={state.navigationStack}
       />
-      {!isInDetail && <TabBar tabs={tabItems} activeIndex={state.activeTab} />}
+      {!isInDetail && (
+        <>
+          <TabBar tabs={tabItems} activeIndex={state.activeTab} />
+          <Box><Text color="#333">{'─'.repeat(80)}</Text></Box>
+        </>
+      )}
 
       {state.mode === 'input' && !state.panelType && (
         <TextInput

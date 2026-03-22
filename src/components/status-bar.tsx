@@ -10,23 +10,54 @@ interface StatusBarProps {
   panelType: string | null;
 }
 
-function getKeybindingHints(mode: InputMode, panelType: string | null): string {
-  if (mode === 'normal') {
-    if (panelType) {
-      return '[Tab] switch pane  [f] fullscreen  [Esc] close  [/] filter';
-    }
-    return '[j/k] nav  [Enter] drill  [1-8] tab  [n] namespace  [a] AI  [l] logs  [y] cmds  [?] help  [q] quit';
-  }
+interface KeyHint {
+  key: string;
+  label: string;
+}
+
+function getHints(mode: InputMode, panelType: string | null): KeyHint[] {
   if (mode === 'input') {
-    return '[Enter] submit  [Esc] cancel';
+    return [
+      { key: 'Enter', label: 'submit' },
+      { key: 'Esc', label: 'cancel' },
+    ];
   }
   if (mode === 'panel') {
-    return '[j/k] scroll  [g/G] top/bottom  [f] fullscreen  [Esc] close  [Tab] switch pane';
+    return [
+      { key: 'j/k', label: 'scroll' },
+      { key: 'g/G', label: 'top/btm' },
+      { key: 'f', label: 'fullscr' },
+      { key: 'Tab', label: 'pane' },
+      { key: 'Esc', label: 'close' },
+    ];
   }
   if (mode === 'overlay') {
-    return '[j/k] navigate  [Enter] select  [Esc] close';
+    return [
+      { key: 'j/k', label: 'navigate' },
+      { key: 'Enter', label: 'select' },
+      { key: 'Esc', label: 'close' },
+    ];
   }
-  return '';
+  // normal
+  if (panelType) {
+    return [
+      { key: 'Tab', label: 'pane' },
+      { key: 'f', label: 'fullscr' },
+      { key: 'Esc', label: 'close' },
+      { key: '/', label: 'filter' },
+    ];
+  }
+  return [
+    { key: 'j/k', label: 'nav' },
+    { key: '↵', label: 'open' },
+    { key: '1-8', label: 'tab' },
+    { key: 'n', label: 'ns' },
+    { key: 'l', label: 'logs' },
+    { key: 'a', label: 'ai' },
+    { key: 'y', label: 'cmd' },
+    { key: '?', label: 'help' },
+    { key: 'q', label: 'quit' },
+  ];
 }
 
 function formatRefreshTime(lastRefresh: number): string {
@@ -38,19 +69,39 @@ function formatRefreshTime(lastRefresh: number): string {
 }
 
 export function StatusBar({ mode, statusMessage, lastRefresh, error, panelType }: StatusBarProps) {
+  if (error) {
+    return (
+      <Box>
+        <Text color="#1a1a2e" backgroundColor="#ff5555" bold>{' ERROR '}</Text>
+        <Text color="#ff5555">{' '}{error}</Text>
+      </Box>
+    );
+  }
+
+  if (statusMessage) {
+    return (
+      <Box>
+        <Text color="#1a1a2e" backgroundColor="#f1fa8c" bold>{' INFO '}</Text>
+        <Text color="#f1fa8c">{' '}{statusMessage}</Text>
+      </Box>
+    );
+  }
+
+  const hints = getHints(mode, panelType);
+
   return (
     <Box flexDirection="row" justifyContent="space-between">
-      <Box>
-        {error ? (
-          <Text color="red">{error}</Text>
-        ) : statusMessage ? (
-          <Text color="yellow">{statusMessage}</Text>
-        ) : (
-          <Text color="gray">{getKeybindingHints(mode, panelType)}</Text>
-        )}
+      <Box flexDirection="row" gap={0}>
+        {hints.map((h, i) => (
+          <React.Fragment key={h.key}>
+            <Text color="#61dafb" bold>{h.key}</Text>
+            <Text color="#555">{' '}{h.label}</Text>
+            {i < hints.length - 1 && <Text color="#333">{' │ '}</Text>}
+          </React.Fragment>
+        ))}
       </Box>
       {lastRefresh !== null && (
-        <Text color="gray">refreshed {formatRefreshTime(lastRefresh)}</Text>
+        <Text color="#444">{'⟳ '}{formatRefreshTime(lastRefresh)}</Text>
       )}
     </Box>
   );

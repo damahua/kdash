@@ -10,18 +10,23 @@ interface ScrollableTableProps {
   filterText?: string;
 }
 
-const STATUS_COLORS: Record<string, string> = {
-  Running: 'green',
-  Ready: 'green',
-  Pending: 'yellow',
-  Failed: 'red',
-  CrashLoopBackOff: 'red',
-};
+function getStatusColor(value: string): string | undefined {
+  const v = value.toLowerCase();
+  if (v === 'running' || v === 'ready' || v === 'active' || v === 'available') return '#50fa7b';
+  if (v === 'pending' || v === 'terminating' || v === 'warning') return '#f1fa8c';
+  if (v === 'failed' || v === 'crashloopbackoff' || v === 'error' || v === 'notready') return '#ff5555';
+  if (v === 'succeeded' || v === 'completed') return '#8be9fd';
+  return undefined;
+}
 
 function getCellColor(columnKey: string, value: string): string | undefined {
-  const lowerKey = columnKey.toLowerCase();
-  if (lowerKey === 'status' || lowerKey === 'ready') {
-    return STATUS_COLORS[value];
+  const k = columnKey.toLowerCase();
+  if (k === 'status' || k === 'type') return getStatusColor(value);
+  if (k === 'ready') {
+    if (value.includes('/')) {
+      const [cur, total] = value.split('/');
+      return cur === total ? '#50fa7b' : '#ff5555';
+    }
   }
   return undefined;
 }
@@ -32,7 +37,7 @@ function calcColumnWidth(column: ResourceColumn, rows: ResourceRow[]): number {
     const val = row.cells[column.key] ?? '';
     if (val.length > max) max = val.length;
   }
-  return Math.min(max, 40);
+  return Math.min(max + 1, 45);
 }
 
 export function ScrollableTable({
@@ -42,7 +47,6 @@ export function ScrollableTable({
   viewportHeight,
   filterText,
 }: ScrollableTableProps) {
-  // Client-side filtering
   const filteredRows = filterText
     ? rows.filter((row) =>
         Object.values(row.cells).some((val) =>
@@ -51,9 +55,8 @@ export function ScrollableTable({
       )
     : rows;
 
-  // Virtual scrolling: keep selectedIndex visible
   const total = filteredRows.length;
-  const visibleCount = Math.max(1, viewportHeight - 1); // subtract 1 for header
+  const visibleCount = Math.max(1, viewportHeight - 2);
 
   let startIndex = 0;
   if (selectedIndex >= startIndex + visibleCount) {
@@ -62,76 +65,68 @@ export function ScrollableTable({
   if (selectedIndex < startIndex) {
     startIndex = selectedIndex;
   }
-  // Clamp
   if (startIndex + visibleCount > total) {
     startIndex = Math.max(0, total - visibleCount);
   }
 
   const visibleRows = filteredRows.slice(startIndex, startIndex + visibleCount);
-
-  // Column widths based on full filtered dataset for consistent layout
   const colWidths = columns.map((col) => calcColumnWidth(col, filteredRows));
-
-  const showPositionIndicator = total > viewportHeight;
 
   if (total === 0) {
     return (
-      <Box flexDirection="column">
-        {/* Header */}
-        <Box flexDirection="row">
+      <Box flexDirection="column" paddingLeft={1}>
+        <Box flexDirection="row" marginBottom={0}>
           {columns.map((col, ci) => (
             <Box key={col.key} width={colWidths[ci] + 2}>
-              <Text color="gray" bold>
-                {col.label.padEnd(colWidths[ci])}
-              </Text>
+              <Text color="#6272a4" bold>{col.label}</Text>
             </Box>
           ))}
         </Box>
-        {/* Empty state */}
-        <Box marginTop={1}>
-          <Text color="gray">
-            {filterText ? 'No matches' : 'No resources found'}
-          </Text>
-        </Box>
+        <Text color="#555" dimColor>
+          {filterText ? `  No matches for "${filterText}"` : '  No resources in this namespace'}
+        </Text>
       </Box>
     );
   }
 
   return (
-    <Box flexDirection="column">
-      {/* Header row */}
+    <Box flexDirection="column" paddingLeft={1}>
+      {/* Header */}
       <Box flexDirection="row">
-        <Box width={2}>
-          <Text> </Text>
-        </Box>
+        <Box width={3}><Text> </Text></Box>
         {columns.map((col, ci) => (
           <Box key={col.key} width={colWidths[ci] + 2}>
-            <Text color="gray" bold>
-              {col.label.padEnd(colWidths[ci])}
-            </Text>
+            <Text color="#6272a4" bold>{col.label}</Text>
           </Box>
         ))}
       </Box>
 
-      {/* Data rows */}
+      {/* Separator */}
+      <Box>
+        <Text color="#333">{'─'.repeat(colWidths.reduce((s, w) => s + w + 2, 3))}</Text>
+      </Box>
+
+      {/* Rows */}
       {visibleRows.map((row, vi) => {
         const absoluteIndex = startIndex + vi;
         const isSelected = absoluteIndex === selectedIndex;
+        const rowBg = isSelected ? '#1a3a5c' : undefined;
+
         return (
-          <Box key={row.name} flexDirection="row">
-            <Box width={2}>
-              <Text color="cyan">{isSelected ? '▸' : ' '}</Text>
+          <Box key={row.name + absoluteIndex} flexDirection="row">
+            <Box width={3}>
+              <Text color="#61dafb" backgroundColor={rowBg}>
+                {isSelected ? ' ▸ ' : '   '}
+              </Text>
             </Box>
             {columns.map((col, ci) => {
               const val = row.cells[col.key] ?? '';
               const cellColor = getCellColor(col.key, val);
-              const displayColor = isSelected
-                ? 'cyan'
-                : cellColor ?? undefined;
+              const color = isSelected ? '#ffffff' : (cellColor ?? '#bbbbbb');
               return (
                 <Box key={col.key} width={colWidths[ci] + 2}>
-                  <Text color={displayColor}>
-                    {val.padEnd(colWidths[ci])}
+                  <Text color={color} backgroundColor={rowBg} bold={isSelected && ci === 0}>
+                    {val.slice(0, colWidths[ci] + 1).padEnd(colWidths[ci] + 1)}
                   </Text>
                 </Box>
               );
@@ -140,11 +135,13 @@ export function ScrollableTable({
         );
       })}
 
-      {/* Position indicator */}
-      {showPositionIndicator && (
-        <Box marginTop={1}>
-          <Text color="gray">
-            {selectedIndex + 1}/{total}
+      {/* Footer */}
+      {total > visibleCount && (
+        <Box marginTop={0}>
+          <Text color="#555">
+            {'   '}↕ {selectedIndex + 1}/{total}
+            {startIndex > 0 ? ' ↑' : '  '}
+            {startIndex + visibleCount < total ? ' ↓' : '  '}
           </Text>
         </Box>
       )}

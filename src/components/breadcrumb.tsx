@@ -11,15 +11,17 @@ interface BreadcrumbProps {
 
 export function Breadcrumb({ context, namespace, activeTabLabel, navigationStack }: BreadcrumbProps) {
   const segments = [context, namespace, activeTabLabel, ...navigationStack.map(e => e.resourceName)];
-  const lastIndex = segments.length - 1;
 
   return (
-    <Box flexDirection="row" gap={0}>
-      <Text color="cyan" bold>kdash</Text>
+    <Box flexDirection="row">
+      <Text color="#ff6b6b" bold>{'▶ '}</Text>
+      <Text color="#61dafb" bold>kdash</Text>
       {segments.map((seg, i) => (
         <React.Fragment key={i}>
-          <Text color="gray"> {'>'} </Text>
-          <Text color={i === lastIndex ? 'white' : 'gray'}>{seg}</Text>
+          <Text color="#555"> {'›'} </Text>
+          <Text color={i === segments.length - 1 ? '#ffffff' : '#888'} bold={i === segments.length - 1}>
+            {seg}
+          </Text>
         </React.Fragment>
       ))}
     </Box>

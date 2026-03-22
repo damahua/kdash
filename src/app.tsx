@@ -178,11 +178,10 @@ function AppContent({ client }: { client: KubeClient }) {
     />
   ) : null;
 
+  // Only logs panel gets a SplitPanel title — AI panel renders its own header
   const panelTitle = state.panelType === 'logs'
     ? `Logs: ${logPodName}`
-    : state.panelType === 'ai'
-      ? 'AI Assistant'
-      : undefined;
+    : undefined;
 
   return (
     <Box flexDirection="column" height={termRows}>

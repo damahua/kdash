@@ -9,6 +9,5 @@ export default defineConfig({
   banner: {
     js: '#!/usr/bin/env node',
   },
-  external: ['@kubernetes/client-node'],
-  noExternal: ['ink', 'react', 'ink-text-input'],
+  external: ['@kubernetes/client-node', 'react-devtools-core'],
 });

@@ -79,7 +79,7 @@ export function DetailView({
   const activeSubTabKey = tabConfig.subTabs[subTab]?.key ?? tabConfig.subTabs[0]?.key;
   useEffect(() => {
     if (activeSubTabKey !== 'pods') return;
-    if (!['Deployment', 'StatefulSet'].includes(resourceKind)) return;
+    if (!['Deployment', 'StatefulSet', 'DaemonSet', 'Job'].includes(resourceKind)) return;
 
     setPodsLoading(true);
     client.getResourceLabelSelector(resourceKind, resourceName, namespace).then(async (selector) => {

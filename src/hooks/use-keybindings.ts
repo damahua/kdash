@@ -64,19 +64,30 @@ export function useKeybindings({
       return;
     }
 
-    // Number keys 1-9
-    const numMatch = input.match(/^([1-9])$/);
+    // Number keys 1-9, 0 for tab 10
+    const numMatch = input.match(/^([0-9])$/);
     if (numMatch) {
-      const num = parseInt(numMatch[1]!, 10) - 1;
+      const digit = parseInt(numMatch[1]!, 10);
+      const tabIdx = digit === 0 ? 9 : digit - 1; // 0 → tab 10 (index 9)
       if (navigationStack.length === 0) {
-        // top level: SET_TAB if valid
-        if (num < RESOURCE_TABS.length) {
-          dispatch({ type: 'SET_TAB', tab: num });
+        if (tabIdx < RESOURCE_TABS.length) {
+          dispatch({ type: 'SET_TAB', tab: tabIdx });
         }
       } else {
-        // in detail: SET_SUB_TAB
-        dispatch({ type: 'SET_SUB_TAB', subTab: num });
+        dispatch({ type: 'SET_SUB_TAB', subTab: tabIdx });
       }
+      return;
+    }
+
+    // [ and ] to cycle tabs (for tabs beyond 10)
+    if (input === '[' && navigationStack.length === 0) {
+      const prev = (state.activeTab - 1 + RESOURCE_TABS.length) % RESOURCE_TABS.length;
+      dispatch({ type: 'SET_TAB', tab: prev });
+      return;
+    }
+    if (input === ']' && navigationStack.length === 0) {
+      const next = (state.activeTab + 1) % RESOURCE_TABS.length;
+      dispatch({ type: 'SET_TAB', tab: next });
       return;
     }
 

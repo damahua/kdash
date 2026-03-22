@@ -26,9 +26,9 @@ function hints(mode: InputMode, panel: string | null): Hint[] {
     { key: 'tab', label: 'pane' }, { key: 'f', label: 'expand' }, { key: 'esc', label: 'close' },
   ];
   return [
-    { key: 'j/k', label: 'nav' }, { key: '↵', label: 'open' }, { key: '1-8', label: 'tab' },
-    { key: 'n', label: 'ns' }, { key: 'l', label: 'logs' }, { key: 'a', label: 'ai' },
-    { key: 'y', label: 'cmd' }, { key: '?', label: 'help' }, { key: 'q', label: 'quit' },
+    { key: 'j/k', label: 'nav' }, { key: '↵', label: 'open' }, { key: '1-0', label: 'tab' },
+    { key: '[]', label: 'cycle' }, { key: 'n', label: 'ns' }, { key: 'l', label: 'logs' },
+    { key: 'a', label: 'ai' }, { key: 'y', label: 'cmd' }, { key: '?', label: 'help' }, { key: 'q', label: 'quit' },
   ];
 }
 

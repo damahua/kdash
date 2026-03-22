@@ -1,18 +1,22 @@
 // src/services/kube-client.ts
 
-import { KubeConfig, CoreV1Api, AppsV1Api } from '@kubernetes/client-node';
+import { KubeConfig, CoreV1Api, AppsV1Api, BatchV1Api, NetworkingV1Api } from '@kubernetes/client-node';
 import type { KubeContext, ResourceRow } from '../types.js';
 
 export class KubeClient {
   private kc: KubeConfig;
   private coreApi: CoreV1Api;
   private appsApi: AppsV1Api;
+  private batchApi: BatchV1Api;
+  private networkingApi: NetworkingV1Api;
 
   constructor() {
     this.kc = new KubeConfig();
     this.kc.loadFromDefault();
     this.coreApi = this.kc.makeApiClient(CoreV1Api);
     this.appsApi = this.kc.makeApiClient(AppsV1Api);
+    this.batchApi = this.kc.makeApiClient(BatchV1Api);
+    this.networkingApi = this.kc.makeApiClient(NetworkingV1Api);
   }
 
   // ── Context management ──────────────────────────────────────────────────────
@@ -31,6 +35,8 @@ export class KubeClient {
     this.kc.setCurrentContext(name);
     this.coreApi = this.kc.makeApiClient(CoreV1Api);
     this.appsApi = this.kc.makeApiClient(AppsV1Api);
+    this.batchApi = this.kc.makeApiClient(BatchV1Api);
+    this.networkingApi = this.kc.makeApiClient(NetworkingV1Api);
   }
 
   // ── Namespace listing ───────────────────────────────────────────────────────
@@ -56,6 +62,18 @@ export class KubeClient {
         return this.listConfigMaps(namespace);
       case 'secrets':
         return this.listSecrets(namespace);
+      case 'daemonsets':
+        return this.listDaemonSets(namespace);
+      case 'jobs':
+        return this.listJobs(namespace);
+      case 'cronjobs':
+        return this.listCronJobs(namespace);
+      case 'ingresses':
+        return this.listIngresses(namespace);
+      case 'pvcs':
+        return this.listPVCs(namespace);
+      case 'pvs':
+        return this.listPVs();
       case 'events':
         return this.listEvents(namespace);
       case 'nodes':
@@ -101,6 +119,18 @@ export class KubeClient {
       }
       if (kind === 'StatefulSet') {
         const res = await this.appsApi.readNamespacedStatefulSet({ name, namespace });
+        const labels = res.spec?.selector?.matchLabels;
+        if (!labels) return null;
+        return Object.entries(labels).map(([k, v]) => `${k}=${v}`).join(',');
+      }
+      if (kind === 'DaemonSet') {
+        const res = await this.appsApi.readNamespacedDaemonSet({ name, namespace });
+        const labels = res.spec?.selector?.matchLabels;
+        if (!labels) return null;
+        return Object.entries(labels).map(([k, v]) => `${k}=${v}`).join(',');
+      }
+      if (kind === 'Job') {
+        const res = await this.batchApi.readNamespacedJob({ name, namespace });
         const labels = res.spec?.selector?.matchLabels;
         if (!labels) return null;
         return Object.entries(labels).map(([k, v]) => `${k}=${v}`).join(',');
@@ -231,6 +261,129 @@ export class KubeClient {
         },
       };
     });
+  }
+
+  private async listDaemonSets(namespace: string): Promise<ResourceRow[]> {
+    const res = await this.appsApi.listNamespacedDaemonSet({ namespace });
+    return res.items.map((ds) => ({
+      name: ds.metadata?.name ?? '',
+      namespace: ds.metadata?.namespace,
+      raw: ds,
+      cells: {
+        name: ds.metadata?.name ?? '',
+        desired: String(ds.status?.desiredNumberScheduled ?? 0),
+        current: String(ds.status?.currentNumberScheduled ?? 0),
+        ready: String(ds.status?.numberReady ?? 0),
+        available: String(ds.status?.numberAvailable ?? 0),
+        age: this.formatAge(ds.metadata?.creationTimestamp),
+      },
+    }));
+  }
+
+  private async listJobs(namespace: string): Promise<ResourceRow[]> {
+    const res = await this.batchApi.listNamespacedJob({ namespace });
+    return res.items.map((j) => {
+      const succeeded = j.status?.succeeded ?? 0;
+      const failed = j.status?.failed ?? 0;
+      const active = j.status?.active ?? 0;
+      const completions = j.spec?.completions ?? 1;
+      let status = 'Running';
+      if (succeeded >= completions) status = 'Complete';
+      else if (failed > 0 && active === 0) status = 'Failed';
+      return {
+        name: j.metadata?.name ?? '',
+        namespace: j.metadata?.namespace,
+        raw: j,
+        cells: {
+          name: j.metadata?.name ?? '',
+          status,
+          completions: `${succeeded}/${completions}`,
+          age: this.formatAge(j.metadata?.creationTimestamp),
+        },
+      };
+    });
+  }
+
+  private async listCronJobs(namespace: string): Promise<ResourceRow[]> {
+    const res = await this.batchApi.listNamespacedCronJob({ namespace });
+    return res.items.map((cj) => ({
+      name: cj.metadata?.name ?? '',
+      namespace: cj.metadata?.namespace,
+      raw: cj,
+      cells: {
+        name: cj.metadata?.name ?? '',
+        schedule: cj.spec?.schedule ?? '',
+        suspend: String(cj.spec?.suspend ?? false),
+        active: String(cj.status?.active?.length ?? 0),
+        lastSchedule: cj.status?.lastScheduleTime
+          ? this.formatAge(cj.status.lastScheduleTime)
+          : 'N/A',
+        age: this.formatAge(cj.metadata?.creationTimestamp),
+      },
+    }));
+  }
+
+  private async listIngresses(namespace: string): Promise<ResourceRow[]> {
+    const res = await this.networkingApi.listNamespacedIngress({ namespace });
+    return res.items.map((ing) => {
+      const hosts = (ing.spec?.rules ?? []).map(r => r.host ?? '*').join(', ');
+      const addresses = (ing.status?.loadBalancer?.ingress ?? [])
+        .map(i => i.ip ?? i.hostname ?? '')
+        .filter(Boolean)
+        .join(', ') || '<pending>';
+      const ports = (ing.spec?.tls?.length ?? 0) > 0 ? '80, 443' : '80';
+      return {
+        name: ing.metadata?.name ?? '',
+        namespace: ing.metadata?.namespace,
+        raw: ing,
+        cells: {
+          name: ing.metadata?.name ?? '',
+          class: ing.spec?.ingressClassName ?? '<none>',
+          hosts,
+          address: addresses,
+          ports,
+          age: this.formatAge(ing.metadata?.creationTimestamp),
+        },
+      };
+    });
+  }
+
+  private async listPVCs(namespace: string): Promise<ResourceRow[]> {
+    const res = await this.coreApi.listNamespacedPersistentVolumeClaim({ namespace });
+    return res.items.map((pvc) => ({
+      name: pvc.metadata?.name ?? '',
+      namespace: pvc.metadata?.namespace,
+      raw: pvc,
+      cells: {
+        name: pvc.metadata?.name ?? '',
+        status: pvc.status?.phase ?? 'Unknown',
+        volume: pvc.spec?.volumeName ?? '',
+        capacity: pvc.status?.capacity?.['storage'] ?? '',
+        accessModes: (pvc.status?.accessModes ?? []).join(', '),
+        storageClass: pvc.spec?.storageClassName ?? '',
+        age: this.formatAge(pvc.metadata?.creationTimestamp),
+      },
+    }));
+  }
+
+  private async listPVs(): Promise<ResourceRow[]> {
+    const res = await this.coreApi.listPersistentVolume();
+    return res.items.map((pv) => ({
+      name: pv.metadata?.name ?? '',
+      raw: pv,
+      cells: {
+        name: pv.metadata?.name ?? '',
+        capacity: pv.spec?.capacity?.['storage'] ?? '',
+        accessModes: (pv.spec?.accessModes ?? []).join(', '),
+        reclaimPolicy: pv.spec?.persistentVolumeReclaimPolicy ?? '',
+        status: pv.status?.phase ?? 'Unknown',
+        claim: pv.spec?.claimRef
+          ? `${pv.spec.claimRef.namespace}/${pv.spec.claimRef.name}`
+          : '',
+        storageClass: pv.spec?.storageClassName ?? '',
+        age: this.formatAge(pv.metadata?.creationTimestamp),
+      },
+    }));
   }
 
   private async listEvents(namespace: string): Promise<ResourceRow[]> {

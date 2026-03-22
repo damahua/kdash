@@ -8,7 +8,15 @@ const COMMON_SUB_TABS: SubTabConfig[] = [
   { key: 'yaml', label: 'YAML' },
 ];
 
+const WORKLOAD_SUB_TABS: SubTabConfig[] = [
+  { key: 'overview', label: 'Overview' },
+  { key: 'pods', label: 'Pods' },
+  { key: 'events', label: 'Events' },
+  { key: 'yaml', label: 'YAML' },
+];
+
 export const RESOURCE_TABS: ResourceTabConfig[] = [
+  // ── Workloads ─────────────────────────────────────
   {
     key: 'deployments',
     label: 'Deployments',
@@ -21,12 +29,7 @@ export const RESOURCE_TABS: ResourceTabConfig[] = [
       { key: 'available', label: 'AVAILABLE' },
       { key: 'age', label: 'AGE' },
     ],
-    subTabs: [
-      { key: 'overview', label: 'Overview' },
-      { key: 'pods', label: 'Pods' },
-      { key: 'events', label: 'Events' },
-      { key: 'yaml', label: 'YAML' },
-    ],
+    subTabs: WORKLOAD_SUB_TABS,
   },
   {
     key: 'statefulsets',
@@ -38,12 +41,22 @@ export const RESOURCE_TABS: ResourceTabConfig[] = [
       { key: 'ready', label: 'READY' },
       { key: 'age', label: 'AGE' },
     ],
-    subTabs: [
-      { key: 'overview', label: 'Overview' },
-      { key: 'pods', label: 'Pods' },
-      { key: 'events', label: 'Events' },
-      { key: 'yaml', label: 'YAML' },
+    subTabs: WORKLOAD_SUB_TABS,
+  },
+  {
+    key: 'daemonsets',
+    label: 'DaemonSets',
+    shortLabel: 'DS',
+    kind: 'DaemonSet',
+    columns: [
+      { key: 'name', label: 'NAME' },
+      { key: 'desired', label: 'DESIRED' },
+      { key: 'current', label: 'CURRENT' },
+      { key: 'ready', label: 'READY' },
+      { key: 'available', label: 'AVAILABLE' },
+      { key: 'age', label: 'AGE' },
     ],
+    subTabs: WORKLOAD_SUB_TABS,
   },
   {
     key: 'pods',
@@ -66,6 +79,36 @@ export const RESOURCE_TABS: ResourceTabConfig[] = [
       { key: 'logs', label: 'Logs' },
     ],
   },
+  // ── Batch ─────────────────────────────────────────
+  {
+    key: 'jobs',
+    label: 'Jobs',
+    shortLabel: 'Job',
+    kind: 'Job',
+    columns: [
+      { key: 'name', label: 'NAME' },
+      { key: 'status', label: 'STATUS' },
+      { key: 'completions', label: 'COMPLETIONS' },
+      { key: 'age', label: 'AGE' },
+    ],
+    subTabs: WORKLOAD_SUB_TABS,
+  },
+  {
+    key: 'cronjobs',
+    label: 'CronJobs',
+    shortLabel: 'CJ',
+    kind: 'CronJob',
+    columns: [
+      { key: 'name', label: 'NAME' },
+      { key: 'schedule', label: 'SCHEDULE' },
+      { key: 'suspend', label: 'SUSPEND' },
+      { key: 'active', label: 'ACTIVE' },
+      { key: 'lastSchedule', label: 'LAST SCHEDULE' },
+      { key: 'age', label: 'AGE' },
+    ],
+    subTabs: COMMON_SUB_TABS,
+  },
+  // ── Networking ────────────────────────────────────
   {
     key: 'services',
     label: 'Services',
@@ -85,6 +128,22 @@ export const RESOURCE_TABS: ResourceTabConfig[] = [
       { key: 'yaml', label: 'YAML' },
     ],
   },
+  {
+    key: 'ingresses',
+    label: 'Ingresses',
+    shortLabel: 'Ing',
+    kind: 'Ingress',
+    columns: [
+      { key: 'name', label: 'NAME' },
+      { key: 'class', label: 'CLASS' },
+      { key: 'hosts', label: 'HOSTS' },
+      { key: 'address', label: 'ADDRESS' },
+      { key: 'ports', label: 'PORTS' },
+      { key: 'age', label: 'AGE' },
+    ],
+    subTabs: COMMON_SUB_TABS,
+  },
+  // ── Config ────────────────────────────────────────
   {
     key: 'configmaps',
     label: 'ConfigMaps',
@@ -110,6 +169,42 @@ export const RESOURCE_TABS: ResourceTabConfig[] = [
     ],
     subTabs: COMMON_SUB_TABS,
   },
+  // ── Storage ───────────────────────────────────────
+  {
+    key: 'pvcs',
+    label: 'PVCs',
+    shortLabel: 'PVC',
+    kind: 'PersistentVolumeClaim',
+    columns: [
+      { key: 'name', label: 'NAME' },
+      { key: 'status', label: 'STATUS' },
+      { key: 'volume', label: 'VOLUME' },
+      { key: 'capacity', label: 'CAPACITY' },
+      { key: 'accessModes', label: 'ACCESS MODES' },
+      { key: 'storageClass', label: 'STORAGECLASS' },
+      { key: 'age', label: 'AGE' },
+    ],
+    subTabs: COMMON_SUB_TABS,
+  },
+  {
+    key: 'pvs',
+    label: 'PVs',
+    shortLabel: 'PV',
+    kind: 'PersistentVolume',
+    clusterScoped: true,
+    columns: [
+      { key: 'name', label: 'NAME' },
+      { key: 'capacity', label: 'CAPACITY' },
+      { key: 'accessModes', label: 'ACCESS MODES' },
+      { key: 'reclaimPolicy', label: 'RECLAIM' },
+      { key: 'status', label: 'STATUS' },
+      { key: 'claim', label: 'CLAIM' },
+      { key: 'storageClass', label: 'STORAGECLASS' },
+      { key: 'age', label: 'AGE' },
+    ],
+    subTabs: COMMON_SUB_TABS,
+  },
+  // ── Cluster ───────────────────────────────────────
   {
     key: 'events',
     label: 'Events',

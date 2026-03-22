@@ -1,0 +1,31 @@
+{
+  "name": "kdash",
+  "version": "0.1.0",
+  "description": "Terminal-based Kubernetes dashboard with AI integration",
+  "type": "module",
+  "bin": {
+    "kdash": "./dist/kdash.js"
+  },
+  "scripts": {
+    "dev": "tsx bin/kdash.ts",
+    "build": "tsup",
+    "test": "jest",
+    "test:watch": "jest --watch"
+  },
+  "dependencies": {
+    "@kubernetes/client-node": "^1.0.0",
+    "ink": "^5.1.0",
+    "ink-text-input": "^6.0.0",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.0",
+    "@types/jest": "^29.5.0",
+    "ink-testing-library": "^4.0.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.2.0",
+    "tsx": "^4.19.0",
+    "tsup": "^8.3.0",
+    "typescript": "^5.6.0"
+  }
+}

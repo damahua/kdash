@@ -1,18 +1,20 @@
 // tests/services/kube-client.test.ts
-
-import { KubeClient } from '../../src/services/kube-client.js';
+import { jest, describe, it, expect, beforeEach } from '@jest/globals';
 
 // ── Mock @kubernetes/client-node ──────────────────────────────────────────────
 
-const mockListNamespacedDeployment = jest.fn();
-const mockListNamespacedStatefulSet = jest.fn();
-const mockListNamespacedPod = jest.fn();
-const mockListNamespacedService = jest.fn();
-const mockListNamespacedConfigMap = jest.fn();
-const mockListNamespacedSecret = jest.fn();
-const mockListNamespacedEvent = jest.fn();
-const mockListNode = jest.fn();
-const mockListNamespace = jest.fn();
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyMock = jest.Mock<any>;
+
+const mockListNamespacedDeployment: AnyMock = jest.fn();
+const mockListNamespacedStatefulSet: AnyMock = jest.fn();
+const mockListNamespacedPod: AnyMock = jest.fn();
+const mockListNamespacedService: AnyMock = jest.fn();
+const mockListNamespacedConfigMap: AnyMock = jest.fn();
+const mockListNamespacedSecret: AnyMock = jest.fn();
+const mockListNamespacedEvent: AnyMock = jest.fn();
+const mockListNode: AnyMock = jest.fn();
+const mockListNamespace: AnyMock = jest.fn();
 
 const mockCoreV1Api = {
   listNamespacedPod: mockListNamespacedPod,
@@ -35,19 +37,24 @@ const mockLoadFromDefault = jest.fn();
 const mockSetCurrentContext = jest.fn();
 const mockMakeApiClient = jest.fn();
 
-jest.mock('@kubernetes/client-node', () => {
-  return {
-    KubeConfig: jest.fn().mockImplementation(() => ({
-      loadFromDefault: mockLoadFromDefault,
-      getContexts: mockGetContexts,
-      getCurrentContext: mockGetCurrentContext,
-      setCurrentContext: mockSetCurrentContext,
-      makeApiClient: mockMakeApiClient,
-    })),
-    CoreV1Api: jest.fn(),
-    AppsV1Api: jest.fn(),
-  };
-});
+// Sentinel constructor functions used for identity comparison in makeApiClient
+const MockCoreV1Api = jest.fn();
+const MockAppsV1Api = jest.fn();
+
+jest.unstable_mockModule('@kubernetes/client-node', () => ({
+  KubeConfig: jest.fn().mockImplementation(() => ({
+    loadFromDefault: mockLoadFromDefault,
+    getContexts: mockGetContexts,
+    getCurrentContext: mockGetCurrentContext,
+    setCurrentContext: mockSetCurrentContext,
+    makeApiClient: mockMakeApiClient,
+  })),
+  CoreV1Api: MockCoreV1Api,
+  AppsV1Api: MockAppsV1Api,
+}));
+
+// Dynamic import AFTER mock registration
+const { KubeClient } = await import('../../src/services/kube-client.js');
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -62,7 +69,7 @@ function daysAgo(n: number): Date {
 // ── Test Suite ────────────────────────────────────────────────────────────────
 
 describe('KubeClient', () => {
-  let client: KubeClient;
+  let client: InstanceType<typeof KubeClient>;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -73,9 +80,8 @@ describe('KubeClient', () => {
     ]);
     mockGetCurrentContext.mockReturnValue('minikube');
     mockMakeApiClient.mockImplementation((ApiClass: unknown) => {
-      const { CoreV1Api, AppsV1Api } = jest.requireMock('@kubernetes/client-node');
-      if (ApiClass === CoreV1Api) return mockCoreV1Api;
-      if (ApiClass === AppsV1Api) return mockAppsV1Api;
+      if (ApiClass === MockCoreV1Api) return mockCoreV1Api;
+      if (ApiClass === MockAppsV1Api) return mockAppsV1Api;
       return {};
     });
 

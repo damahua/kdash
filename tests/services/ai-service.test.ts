@@ -1,17 +1,19 @@
 // tests/services/ai-service.test.ts
-
+import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import { EventEmitter } from 'events';
-import { AiService } from '../../src/services/ai-service.js';
 
 // ── Mock child_process ────────────────────────────────────────────────────────
 
 const mockExecSync = jest.fn();
 const mockSpawn = jest.fn();
 
-jest.mock('child_process', () => ({
-  execSync: (...args: unknown[]) => mockExecSync(...args),
-  spawn: (...args: unknown[]) => mockSpawn(...args),
+jest.unstable_mockModule('child_process', () => ({
+  execSync: mockExecSync,
+  spawn: mockSpawn,
 }));
+
+// Dynamic import AFTER mock registration
+const { AiService } = await import('../../src/services/ai-service.js');
 
 // ── Helper ────────────────────────────────────────────────────────────────────
 

@@ -1,45 +1,44 @@
 import React from 'react';
 import { Box, Text, useInput } from 'ink';
 import { Overlay } from './overlay.js';
+import { T } from '../theme.js';
 
 interface HelpOverlayProps {
   onClose: () => void;
 }
 
-const KEYBINDINGS: Array<{ key: string; description: string }> = [
-  { key: '1-8', description: 'Switch resource tab' },
-  { key: 'j/k ↑/↓', description: 'Navigate rows' },
-  { key: 'Enter', description: 'Drill into resource' },
-  { key: 'Esc', description: 'Go back / close panel' },
-  { key: 'g/G', description: 'Jump to top / bottom' },
-  { key: '/', description: 'Filter current list' },
-  { key: 'n', description: 'Switch namespace' },
-  { key: 'l', description: 'View logs (pods)' },
-  { key: 'a', description: 'Ask AI about resource' },
-  { key: 'y', description: 'Copy kubectl command' },
-  { key: 'Tab', description: 'Switch pane focus' },
-  { key: 'f', description: 'Fullscreen panel' },
-  { key: 'p/P', description: 'Pause logs / Previous logs' },
-  { key: '?', description: 'This help' },
-  { key: 'q', description: 'Quit' },
+const KEYS: Array<[string, string]> = [
+  ['1-8',      'Switch resource tab'],
+  ['j/k ↑/↓',  'Navigate rows'],
+  ['Enter',    'Drill into resource'],
+  ['Esc',      'Go back / close'],
+  ['g/G',      'Jump top / bottom'],
+  ['/',        'Filter list'],
+  ['n',        'Switch namespace'],
+  ['l',        'View logs'],
+  ['a',        'Ask AI'],
+  ['y',        'Copy kubectl cmd'],
+  ['Tab',      'Switch pane'],
+  ['f',        'Fullscreen panel'],
+  ['p/P',      'Pause / prev logs'],
+  ['?',        'This help'],
+  ['q',        'Quit'],
 ];
 
 export function HelpOverlay({ onClose }: HelpOverlayProps) {
   useInput((input, key) => {
-    if (key.escape || input === '?' || input === 'q') {
-      onClose();
-    }
+    if (key.escape || input === '?' || input === 'q') onClose();
   });
 
   return (
-    <Overlay title="Keybindings" width={50}>
+    <Overlay title="Keybindings" width={45}>
       <Box flexDirection="column">
-        {KEYBINDINGS.map(({ key, description }) => (
+        {KEYS.map(([key, desc]) => (
           <Box key={key} flexDirection="row">
-            <Text color="cyan" bold>
-              {key.padEnd(14)}
-            </Text>
-            <Text>{description}</Text>
+            <Box width={12}>
+              <Text color={T.accent} bold>{key}</Text>
+            </Box>
+            <Text color={T.fg}>{desc}</Text>
           </Box>
         ))}
       </Box>

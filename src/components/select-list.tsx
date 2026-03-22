@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, Text } from 'ink';
+import { T } from '../theme.js';
 
 interface SelectListProps {
   items: string[];
@@ -13,19 +14,19 @@ export function SelectList({ items, selectedIndex, onSelect: _onSelect, title }:
     <Box flexDirection="column">
       {title && (
         <Box marginBottom={1}>
-          <Text color="#61dafb" bold>{title}</Text>
+          <Text color={T.accent} bold>{title}</Text>
         </Box>
       )}
       {items.map((item, i) => {
-        const isSelected = i === selectedIndex;
+        const sel = i === selectedIndex;
         return (
           <Box key={i}>
             <Text
-              color={isSelected ? '#ffffff' : '#888'}
-              backgroundColor={isSelected ? '#1a3a5c' : undefined}
-              bold={isSelected}
+              color={sel ? T.fgBright : T.fgMuted}
+              backgroundColor={sel ? T.bgHighlight : undefined}
+              bold={sel}
             >
-              {isSelected ? ' ▸ ' : '   '}{item}{'  '}
+              {sel ? ' ▌ ' : '   '}{item}{'  '}
             </Text>
           </Box>
         );

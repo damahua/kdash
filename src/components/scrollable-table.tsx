@@ -1,6 +1,7 @@
 import React from 'react';
 import { Box, Text } from 'ink';
 import type { ResourceColumn, ResourceRow } from '../types.js';
+import { T } from '../theme.js';
 
 interface ScrollableTableProps {
   columns: ResourceColumn[];
@@ -10,123 +11,109 @@ interface ScrollableTableProps {
   filterText?: string;
 }
 
-function getStatusColor(value: string): string | undefined {
+function statusColor(value: string): string | undefined {
   const v = value.toLowerCase();
-  if (v === 'running' || v === 'ready' || v === 'active' || v === 'available') return '#50fa7b';
-  if (v === 'pending' || v === 'terminating' || v === 'warning') return '#f1fa8c';
-  if (v === 'failed' || v === 'crashloopbackoff' || v === 'error' || v === 'notready') return '#ff5555';
-  if (v === 'succeeded' || v === 'completed') return '#8be9fd';
+  if (['running', 'ready', 'active', 'available', 'true'].includes(v)) return T.ok;
+  if (['pending', 'terminating', 'warning', 'unknown'].includes(v)) return T.warn;
+  if (['failed', 'crashloopbackoff', 'error', 'notready', 'false', 'imagepullbackoff'].includes(v)) return T.err;
+  if (['succeeded', 'completed'].includes(v)) return T.info;
   return undefined;
 }
 
-function getCellColor(columnKey: string, value: string): string | undefined {
-  const k = columnKey.toLowerCase();
-  if (k === 'status' || k === 'type') return getStatusColor(value);
-  if (k === 'ready') {
-    if (value.includes('/')) {
-      const [cur, total] = value.split('/');
-      return cur === total ? '#50fa7b' : '#ff5555';
-    }
+function cellColor(key: string, value: string): string | undefined {
+  const k = key.toLowerCase();
+  if (k === 'status' || k === 'type') return statusColor(value);
+  if (k === 'ready' && value.includes('/')) {
+    const [cur, total] = value.split('/');
+    return cur === total ? T.ok : T.err;
   }
   return undefined;
 }
 
-function calcColumnWidth(column: ResourceColumn, rows: ResourceRow[]): number {
+function colWidth(column: ResourceColumn, rows: ResourceRow[]): number {
   let max = column.label.length;
   for (const row of rows) {
-    const val = row.cells[column.key] ?? '';
-    if (val.length > max) max = val.length;
+    const v = row.cells[column.key] ?? '';
+    if (v.length > max) max = v.length;
   }
-  return Math.min(max + 1, 45);
+  return Math.min(max + 2, 48);
 }
 
-export function ScrollableTable({
-  columns,
-  rows,
-  selectedIndex,
-  viewportHeight,
-  filterText,
-}: ScrollableTableProps) {
-  const filteredRows = filterText
-    ? rows.filter((row) =>
-        Object.values(row.cells).some((val) =>
-          val.toLowerCase().includes(filterText.toLowerCase())
-        )
-      )
+export function ScrollableTable({ columns, rows, selectedIndex, viewportHeight, filterText }: ScrollableTableProps) {
+  const filtered = filterText
+    ? rows.filter(r => Object.values(r.cells).some(v => v.toLowerCase().includes(filterText.toLowerCase())))
     : rows;
 
-  const total = filteredRows.length;
-  const visibleCount = Math.max(1, viewportHeight - 2);
+  const total = filtered.length;
+  const visible = Math.max(1, viewportHeight - 2);
+  let start = 0;
+  if (selectedIndex >= start + visible) start = selectedIndex - visible + 1;
+  if (selectedIndex < start) start = selectedIndex;
+  if (start + visible > total) start = Math.max(0, total - visible);
 
-  let startIndex = 0;
-  if (selectedIndex >= startIndex + visibleCount) {
-    startIndex = selectedIndex - visibleCount + 1;
-  }
-  if (selectedIndex < startIndex) {
-    startIndex = selectedIndex;
-  }
-  if (startIndex + visibleCount > total) {
-    startIndex = Math.max(0, total - visibleCount);
-  }
-
-  const visibleRows = filteredRows.slice(startIndex, startIndex + visibleCount);
-  const colWidths = columns.map((col) => calcColumnWidth(col, filteredRows));
+  const shown = filtered.slice(start, start + visible);
+  const widths = columns.map(c => colWidth(c, filtered));
+  const lineW = widths.reduce((s, w) => s + w, 0) + 4;
 
   if (total === 0) {
     return (
-      <Box flexDirection="column" paddingLeft={1}>
-        <Box flexDirection="row" marginBottom={0}>
-          {columns.map((col, ci) => (
-            <Box key={col.key} width={colWidths[ci] + 2}>
-              <Text color="#6272a4" bold>{col.label}</Text>
+      <Box flexDirection="column" paddingX={1}>
+        <Box flexDirection="row">
+          <Text color={T.fgMuted} bold>{'   '}</Text>
+          {columns.map((col, i) => (
+            <Box key={col.key} width={widths[i]}>
+              <Text color={T.fgMuted} bold>{col.label}</Text>
             </Box>
           ))}
         </Box>
-        <Text color="#555" dimColor>
-          {filterText ? `  No matches for "${filterText}"` : '  No resources in this namespace'}
-        </Text>
+        <Box><Text color={T.fgDim}>{'─'.repeat(lineW)}</Text></Box>
+        <Box paddingLeft={3} marginTop={1}>
+          <Text color={T.fgMuted} italic>
+            {filterText ? `No matches for "${filterText}"` : 'No resources in this namespace'}
+          </Text>
+        </Box>
       </Box>
     );
   }
 
   return (
-    <Box flexDirection="column" paddingLeft={1}>
+    <Box flexDirection="column" paddingX={1}>
       {/* Header */}
       <Box flexDirection="row">
-        <Box width={3}><Text> </Text></Box>
-        {columns.map((col, ci) => (
-          <Box key={col.key} width={colWidths[ci] + 2}>
-            <Text color="#6272a4" bold>{col.label}</Text>
+        <Text>{'   '}</Text>
+        {columns.map((col, i) => (
+          <Box key={col.key} width={widths[i]}>
+            <Text color={T.fgMuted} bold>{col.label}</Text>
           </Box>
         ))}
       </Box>
 
       {/* Separator */}
-      <Box>
-        <Text color="#333">{'─'.repeat(colWidths.reduce((s, w) => s + w + 2, 3))}</Text>
-      </Box>
+      <Box><Text color={T.fgDim}>{'─'.repeat(lineW)}</Text></Box>
 
       {/* Rows */}
-      {visibleRows.map((row, vi) => {
-        const absoluteIndex = startIndex + vi;
-        const isSelected = absoluteIndex === selectedIndex;
-        const rowBg = isSelected ? '#1a3a5c' : undefined;
+      {shown.map((row, vi) => {
+        const idx = start + vi;
+        const sel = idx === selectedIndex;
 
         return (
-          <Box key={row.name + absoluteIndex} flexDirection="row">
-            <Box width={3}>
-              <Text color="#61dafb" backgroundColor={rowBg}>
-                {isSelected ? ' ▸ ' : '   '}
-              </Text>
-            </Box>
+          <Box key={row.name + idx} flexDirection="row">
+            {/* Selection indicator — vertical bar accent */}
+            <Text color={sel ? T.accent : undefined} backgroundColor={sel ? T.bgHighlight : undefined}>
+              {sel ? ' ▌ ' : '   '}
+            </Text>
             {columns.map((col, ci) => {
               const val = row.cells[col.key] ?? '';
-              const cellColor = getCellColor(col.key, val);
-              const color = isSelected ? '#ffffff' : (cellColor ?? '#bbbbbb');
+              const sc = cellColor(col.key, val);
+              const color = sel ? T.fgBright : (sc ?? T.fg);
               return (
-                <Box key={col.key} width={colWidths[ci] + 2}>
-                  <Text color={color} backgroundColor={rowBg} bold={isSelected && ci === 0}>
-                    {val.slice(0, colWidths[ci] + 1).padEnd(colWidths[ci] + 1)}
+                <Box key={col.key} width={widths[ci]}>
+                  <Text
+                    color={color}
+                    backgroundColor={sel ? T.bgHighlight : undefined}
+                    bold={sel && ci === 0}
+                  >
+                    {val.slice(0, widths[ci] - 1).padEnd(widths[ci])}
                   </Text>
                 </Box>
               );
@@ -135,13 +122,13 @@ export function ScrollableTable({
         );
       })}
 
-      {/* Footer */}
-      {total > visibleCount && (
-        <Box marginTop={0}>
-          <Text color="#555">
-            {'   '}↕ {selectedIndex + 1}/{total}
-            {startIndex > 0 ? ' ↑' : '  '}
-            {startIndex + visibleCount < total ? ' ↓' : '  '}
+      {/* Scroll position */}
+      {total > visible && (
+        <Box paddingLeft={1} marginTop={0}>
+          <Text color={T.fgDim}>
+            {'  '}{selectedIndex + 1}/{total}
+            {start > 0 ? ' ▲' : '  '}
+            {start + visible < total ? ' ▼' : '  '}
           </Text>
         </Box>
       )}

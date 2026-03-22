@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box } from 'ink';
+import { Box, Text } from 'ink';
+import { T } from '../theme.js';
 
 interface SplitPanelProps {
   top: React.ReactNode;
@@ -9,41 +10,19 @@ interface SplitPanelProps {
   isFullscreen?: boolean;
 }
 
-export function SplitPanel({
-  top,
-  bottom,
-  splitRatio = 0.6,
-  totalHeight,
-  isFullscreen,
-}: SplitPanelProps) {
+export function SplitPanel({ top, bottom, splitRatio = 0.6, totalHeight, isFullscreen }: SplitPanelProps) {
   if (isFullscreen) {
-    return (
-      <Box flexDirection="column" height={totalHeight}>
-        {bottom}
-      </Box>
-    );
+    return <Box flexDirection="column" height={totalHeight}>{bottom}</Box>;
   }
 
-  const topHeight = Math.floor(totalHeight * splitRatio);
-  const bottomHeight = totalHeight - topHeight;
+  const topH = Math.floor(totalHeight * splitRatio);
+  const botH = totalHeight - topH - 1; // -1 for separator
 
   return (
     <Box flexDirection="column">
-      <Box height={topHeight} flexDirection="column">
-        {top}
-      </Box>
-      <Box
-        height={bottomHeight}
-        flexDirection="column"
-        borderStyle="single"
-        borderTop={true}
-        borderBottom={false}
-        borderLeft={false}
-        borderRight={false}
-        borderColor="gray"
-      >
-        {bottom}
-      </Box>
+      <Box height={topH} flexDirection="column">{top}</Box>
+      <Box><Text color={T.fgDim}>{'─'.repeat(80)}</Text></Box>
+      <Box height={botH} flexDirection="column">{bottom}</Box>
     </Box>
   );
 }

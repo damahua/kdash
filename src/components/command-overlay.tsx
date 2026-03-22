@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Box, Text, useInput } from 'ink';
 import { Overlay } from './overlay.js';
 import { copyToClipboard } from '../services/clipboard.js';
+import { T } from '../theme.js';
 
 interface CommandOverlayProps {
   resourceKind: string;
@@ -18,81 +19,52 @@ function getCommands(kind: string, name: string, ns: string): string[] {
     `kubectl describe ${kind.toLowerCase()} ${name} -n ${ns}`,
   ];
 
-  const normalizedKind = kind.toLowerCase();
-
-  if (normalizedKind === 'deployment') {
-    return [
-      ...common,
-      `kubectl scale deployment ${name} -n ${ns} --replicas=1`,
-      `kubectl rollout restart deployment/${name} -n ${ns}`,
-      `kubectl rollout status deployment/${name} -n ${ns}`,
-    ];
-  }
-
-  if (normalizedKind === 'statefulset') {
-    return [
-      ...common,
-      `kubectl scale statefulset ${name} -n ${ns} --replicas=1`,
-      `kubectl rollout restart statefulset/${name} -n ${ns}`,
-    ];
-  }
-
-  if (normalizedKind === 'pod') {
-    return [
-      ...common,
-      `kubectl exec -it ${name} -n ${ns} -- /bin/sh`,
-      `kubectl port-forward ${name} -n ${ns} 8080:8080`,
-      `kubectl logs ${name} -n ${ns}`,
-    ];
-  }
-
-  if (normalizedKind === 'service') {
-    return [
-      ...common,
-      `kubectl port-forward svc/${name} -n ${ns} 8080:8080`,
-    ];
-  }
-
+  const k = kind.toLowerCase();
+  if (k === 'deployment') return [...common,
+    `kubectl scale deployment ${name} -n ${ns} --replicas=<N>`,
+    `kubectl rollout restart deployment/${name} -n ${ns}`,
+    `kubectl rollout status deployment/${name} -n ${ns}`,
+  ];
+  if (k === 'statefulset') return [...common,
+    `kubectl scale statefulset ${name} -n ${ns} --replicas=<N>`,
+    `kubectl rollout restart statefulset/${name} -n ${ns}`,
+  ];
+  if (k === 'pod') return [...common,
+    `kubectl exec -it ${name} -n ${ns} -- /bin/sh`,
+    `kubectl port-forward ${name} -n ${ns} <local>:<remote>`,
+    `kubectl logs ${name} -n ${ns} --tail=100`,
+  ];
+  if (k === 'service') return [...common,
+    `kubectl port-forward svc/${name} -n ${ns} <local>:<remote>`,
+  ];
   return common;
 }
 
-export function CommandOverlay({
-  resourceKind,
-  resourceName,
-  namespace,
-  onClose,
-  onStatus,
-}: CommandOverlayProps) {
+export function CommandOverlay({ resourceKind, resourceName, namespace, onClose, onStatus }: CommandOverlayProps) {
   const commands = getCommands(resourceKind, resourceName, namespace);
 
   useInput((input, key) => {
-    if (key.escape) {
-      onClose();
-      return;
-    }
-
+    if (key.escape) { onClose(); return; }
     const num = parseInt(input, 10);
     if (!isNaN(num) && num >= 1 && num <= commands.length) {
-      const command = commands[num - 1];
-      const success = copyToClipboard(command);
-      if (success) {
-        onStatus(`Copied: ${command}`);
-      } else {
-        onStatus('Failed to copy to clipboard');
-      }
+      const success = copyToClipboard(commands[num - 1]);
+      onStatus(success ? `Copied: ${commands[num - 1]}` : 'Clipboard not available');
       onClose();
     }
   });
 
   return (
-    <Overlay title={`kubectl commands — ${resourceKind}/${resourceName}`} width={70}>
+    <Overlay title={`${resourceKind}/${resourceName}`} width={75}>
       <Box flexDirection="column">
-        {commands.map((cmd, index) => (
-          <Text key={cmd}>
-            <Text color="cyan" bold>{`[${index + 1}] `}</Text>
-            <Text>{cmd}</Text>
-          </Text>
+        {commands.map((cmd, i) => (
+          <Box key={cmd} flexDirection="row">
+            <Text color={T.accent} bold>{`  ${i + 1} `}</Text>
+            <Text color={T.fg}>{cmd}</Text>
+          </Box>
         ))}
+      </Box>
+      <Box marginTop={1}>
+        <Text color={T.fgDim}>Press number to copy to clipboard</Text>
       </Box>
     </Overlay>
   );

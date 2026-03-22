@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, Text } from 'ink';
+import { T } from '../theme.js';
 
 interface TabBarProps {
   tabs: { label: string; shortLabel: string }[];
@@ -8,23 +9,19 @@ interface TabBarProps {
 
 export function TabBar({ tabs, activeIndex }: TabBarProps) {
   return (
-    <Box flexDirection="row">
+    <Box flexDirection="row" paddingX={1}>
       {tabs.map((tab, i) => {
         const isActive = i === activeIndex;
         return (
           <React.Fragment key={tab.label}>
             {isActive ? (
-              <Box>
-                <Text color="#1a1a2e" backgroundColor="#61dafb" bold>
-                  {' '}{i + 1}:{tab.shortLabel}{' '}
-                </Text>
-              </Box>
+              <Text backgroundColor={T.accent} color="#1a1b26" bold>
+                {` ${i + 1} ${tab.shortLabel} `}
+              </Text>
             ) : (
-              <Box>
-                <Text color="#666">
-                  {' '}{i + 1}:{tab.shortLabel}{' '}
-                </Text>
-              </Box>
+              <Text color={T.fgMuted}>
+                {` ${i + 1} ${tab.shortLabel} `}
+              </Text>
             )}
           </React.Fragment>
         );

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Box, Text } from 'ink';
 import { NavigationEntry } from '../types.js';
+import { T } from '../theme.js';
 
 interface BreadcrumbProps {
   context: string;
@@ -10,16 +11,18 @@ interface BreadcrumbProps {
 }
 
 export function Breadcrumb({ context, namespace, activeTabLabel, navigationStack }: BreadcrumbProps) {
-  const segments = [context, namespace, activeTabLabel, ...navigationStack.map(e => e.resourceName)];
+  const crumbs = [context, namespace, activeTabLabel, ...navigationStack.map(e => e.resourceName)];
 
   return (
-    <Box flexDirection="row">
-      <Text color="#ff6b6b" bold>{'▶ '}</Text>
-      <Text color="#61dafb" bold>kdash</Text>
-      {segments.map((seg, i) => (
+    <Box flexDirection="row" paddingX={1}>
+      <Text color={T.accent} bold>kdash</Text>
+      {crumbs.map((seg, i) => (
         <React.Fragment key={i}>
-          <Text color="#555"> {'›'} </Text>
-          <Text color={i === segments.length - 1 ? '#ffffff' : '#888'} bold={i === segments.length - 1}>
+          <Text color={T.fgDim}> {'›'} </Text>
+          <Text
+            color={i === crumbs.length - 1 ? T.fgBright : T.fgMuted}
+            bold={i === crumbs.length - 1}
+          >
             {seg}
           </Text>
         </React.Fragment>

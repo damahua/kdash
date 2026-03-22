@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Box, Text, useInput } from 'ink';
 import { KubeContext } from '../types.js';
+import { T } from '../theme.js';
 
 interface ContextPickerProps {
   contexts: KubeContext[];
@@ -24,48 +25,40 @@ export function ContextPicker({ contexts, onSelect }: ContextPickerProps) {
 
   return (
     <Box flexDirection="column" paddingX={2} paddingY={1}>
-      <Box marginBottom={1} flexDirection="column">
-        <Text color="#61dafb" bold>
-          {'  ╔═╗ ┌─┐ ┌─┐ ┌─┐ ┬ ┬'}
-        </Text>
-        <Text color="#61dafb" bold>
-          {'  ╠═╝ ├─┤ └─┐ ├─┤ ├─┤'}
-        </Text>
-        <Text color="#61dafb" bold>
-          {'  ╩   ┴ ┴ └─┘ ┴ ┴ ┴ ┴  '}
-          <Text color="#888">kdash v0.1.0</Text>
-        </Text>
+      <Box marginBottom={1}>
+        <Text color={T.accent} bold>kdash</Text>
+        <Text color={T.fgDim}> — kubernetes dashboard</Text>
       </Box>
 
       <Box marginBottom={1}>
-        <Text color="#888">Select a Kubernetes context to connect:</Text>
+        <Text color={T.fgMuted}>Select a context to connect:</Text>
       </Box>
 
       {contexts.map((ctx, i) => {
-        const isSelected = i === selectedIndex;
+        const sel = i === selectedIndex;
         return (
           <Box key={ctx.name}>
             <Text
-              color={isSelected ? '#ffffff' : '#666'}
-              backgroundColor={isSelected ? '#1a3a5c' : undefined}
-              bold={isSelected}
+              color={sel ? T.fgBright : T.fgMuted}
+              backgroundColor={sel ? T.bgHighlight : undefined}
+              bold={sel}
             >
-              {isSelected ? ' ▸ ' : '   '}
+              {sel ? ' ▌ ' : '   '}
               {ctx.name}
-              {ctx.isCurrent ? <Text color="#50fa7b"> ●</Text> : ''}
-              <Text color={isSelected ? '#888' : '#444'}>{' — '}{ctx.cluster}</Text>
-              {'  '}
+            </Text>
+            {ctx.isCurrent && <Text color={T.dot} backgroundColor={sel ? T.bgHighlight : undefined}>{' ●'}</Text>}
+            <Text color={sel ? T.fgDim : T.fgDim} backgroundColor={sel ? T.bgHighlight : undefined}>
+              {'  '}{ctx.cluster}{'  '}
             </Text>
           </Box>
         );
       })}
 
       <Box marginTop={1}>
-        <Text color="#61dafb" bold>j/k</Text>
-        <Text color="#555"> navigate</Text>
-        <Text color="#333"> │ </Text>
-        <Text color="#61dafb" bold>↵</Text>
-        <Text color="#555"> connect</Text>
+        <Text color={T.accent}>j/k</Text>
+        <Text color={T.fgDim}> navigate  </Text>
+        <Text color={T.accent}>↵</Text>
+        <Text color={T.fgDim}> connect</Text>
       </Box>
     </Box>
   );

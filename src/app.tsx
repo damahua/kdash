@@ -10,6 +10,7 @@ import { RESOURCE_TABS } from './constants.js';
 import { KubeClient } from './services/kube-client.js';
 import type { ResourceRow } from './types.js';
 import { spawn } from 'child_process';
+import { T } from './theme.js';
 
 import { Breadcrumb } from './components/breadcrumb.js';
 import { TabBar } from './components/tab-bar.js';
@@ -180,7 +181,7 @@ function AppContent({ client }: { client: KubeClient }) {
       {!isInDetail && (
         <>
           <TabBar tabs={tabItems} activeIndex={state.activeTab} />
-          <Box><Text color="#333">{'─'.repeat(80)}</Text></Box>
+          <Box paddingX={1}><Text color={T.fgDim}>{'─'.repeat(78)}</Text></Box>
         </>
       )}
 

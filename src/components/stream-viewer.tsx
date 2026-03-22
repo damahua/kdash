@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, Text } from 'ink';
+import { T } from '../theme.js';
 
 interface StreamViewerProps {
   lines: string[];
@@ -10,30 +11,28 @@ interface StreamViewerProps {
   isPaused?: boolean;
 }
 
-export function StreamViewer({
-  lines,
-  scrollOffset,
-  viewportHeight,
-  title,
-  isLive,
-  isPaused,
-}: StreamViewerProps) {
-  const visibleLines = lines.slice(scrollOffset, scrollOffset + viewportHeight);
+export function StreamViewer({ lines, scrollOffset, viewportHeight, title, isLive, isPaused }: StreamViewerProps) {
+  const headerH = title ? 1 : 0;
+  const available = viewportHeight - headerH;
+  const start = Math.max(0, Math.min(scrollOffset, lines.length - available));
+  const visible = lines.slice(start, start + available);
 
   return (
     <Box flexDirection="column">
-      <Box flexDirection="row" gap={1}>
-        {title && (
-          <Text color="cyan" bold>
-            {title}
-          </Text>
-        )}
-        {isLive && <Text color="red">● LIVE</Text>}
-        {isPaused && <Text color="yellow">⏸ PAUSED</Text>}
-        <Text color="gray">{lines.length} lines</Text>
-      </Box>
-      {visibleLines.map((line, i) => (
-        <Text key={scrollOffset + i}>{line}</Text>
+      {title && (
+        <Box flexDirection="row" justifyContent="space-between" paddingX={1}>
+          <Text color={T.accent} bold>{title}</Text>
+          <Box gap={2}>
+            {isLive && !isPaused && <Text color={T.ok}>● live</Text>}
+            {isPaused && <Text color={T.warn}>⏸ paused</Text>}
+            <Text color={T.fgDim}>{lines.length} lines</Text>
+          </Box>
+        </Box>
+      )}
+      {visible.map((line, i) => (
+        <Box key={start + i} paddingX={1}>
+          <Text color={T.fg}>{line}</Text>
+        </Box>
       ))}
     </Box>
   );

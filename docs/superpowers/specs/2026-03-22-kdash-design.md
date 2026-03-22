@@ -99,7 +99,11 @@ When a bottom panel (logs or AI) is open:
 ### Launch Flow
 
 1. Run `kdash`
-2. Startup checks: verify `kubectl` in PATH, verify cluster connectivity
+2. Startup checks:
+   - Verify `kubectl` in PATH (fatal error with install instructions if missing)
+   - Verify `claude` CLI in PATH (warn and disable `a` keybinding if missing — AI is optional)
+   - Verify cluster connectivity (fatal error if unreachable)
+   - Check minimum terminal size: 80 columns x 24 rows (warn if smaller)
 3. Context picker: arrow keys to select from ~/.kube/config contexts, Enter to confirm
 4. Namespace defaults to `default`, switchable anytime with `n`
 
@@ -109,7 +113,51 @@ When a bottom panel (logs or AI) is open:
 [1 Deployments] [2 StatefulSets] [3 Pods] [4 Services] [5 ConfigMaps] [6 Secrets] [7 Events] [8 Nodes]
 ```
 
-Number keys `1-8` jump directly to each tab.
+Number keys `1-8` jump directly to each tab. The Nodes tab (`8`) is cluster-scoped and ignores the namespace selector.
+
+### Input Modes & Focus
+
+The app has distinct input modes that determine which keybindings are active. This prevents conflicts (e.g., pressing `j` while typing a filter should insert `j`, not navigate rows).
+
+| Mode | Active When | Keys Captured |
+|------|-------------|---------------|
+| **Normal** | Default browsing | All global keybindings |
+| **Input** | Filter (`/`) or AI question input active | All keys go to text input; `Esc` returns to Normal; `Enter` submits |
+| **Panel** | Log viewer or AI panel has focus | Panel-specific keys (scroll, close); `Tab` returns focus to main |
+| **Overlay** | Namespace picker, command palette, help, container picker open | Overlay-specific keys; `Esc` closes overlay, returns to Normal |
+
+Number keys are context-dependent:
+- **Normal mode at top level:** `1-8` switches resource tabs
+- **Normal mode in detail view:** `1-5` switches sub-tabs for that resource
+- **Overlay mode (command palette):** `1-4` copies the corresponding command
+- **Input/Panel mode:** number keys are not intercepted
+
+### State Management
+
+App state is managed via React Context with a single `AppState` provider at the root:
+
+```typescript
+interface AppState {
+  // Navigation
+  currentContext: string;          // kube context
+  currentNamespace: string;
+  navigationStack: NavigationEntry[]; // breadcrumb history
+  activeTab: number;               // current tab index
+  selectedRow: number;             // selected row in table
+
+  // Input mode
+  mode: 'normal' | 'input' | 'panel' | 'overlay';
+  overlayType: 'namespace' | 'command' | 'help' | 'container' | null;
+  panelType: 'logs' | 'ai' | null;
+  panelFocused: boolean;           // true = panel has focus, false = main has focus
+
+  // AI state
+  aiAvailable: boolean;            // claude CLI found at startup
+  aiHistory: { question: string; answer: string }[]; // rolling context (max 5)
+}
+```
+
+State is updated via a `useReducer` dispatch pattern. Components read state from context and dispatch actions. The `useKeybindings` hook reads `mode` to determine which handler to invoke.
 
 ### Global Keybindings
 
@@ -172,15 +220,21 @@ When live, auto-scrolls to bottom. When paused, free scrolling.
 
 ### AI Panel (`a`)
 
+- Only available if `claude` CLI was found at startup (`aiAvailable` flag). If missing, pressing `a` shows "claude CLI not found — install from https://claude.ai/download" in the status bar.
 - Opens as bottom panel (same position as logs — they don't coexist)
 - Flow:
-  1. Press `a` → panel opens with text input
+  1. Press `a` → panel opens with text input (mode switches to `input`)
   2. Runs `kubectl describe <selected-resource>` behind the scenes
-  3. User types question, presses Enter
-  4. Spawns `claude -p` with describe output + question
-  5. Response streams into the scrollable panel
-  6. Press `a` again for follow-up (rolling context: last 5 Q&A pairs + describe output)
-  7. `Esc` closes the panel
+  3. Describe output is truncated to 8KB max (tail — keeps the most recent events/conditions which are typically most relevant)
+  4. User types question, presses Enter
+  5. Spawns `claude -p` with the prompt assembled as: `"Given this Kubernetes resource:\n\n<describe output>\n\nQuestion: <user question>"`
+  6. Response streams into the scrollable panel (mode switches to `panel`)
+  7. Press `a` again for follow-up — rolling context window of last 5 Q&A pairs prepended to the prompt. When context exceeds 16KB total, oldest pairs are dropped.
+  8. `Esc` closes the panel (mode returns to `normal`)
+- Error handling:
+  - `claude` process exits non-zero → show error message in panel ("AI error: <stderr>")
+  - `claude` process times out (60s) → kill process, show "Request timed out"
+  - Network/auth errors from claude → surface stderr output in panel
 
 | Key | Action |
 |-----|--------|
@@ -209,10 +263,9 @@ kubectl commands for: api-gateway (Deployment)
 
 ### Data Fetching
 
-- `@kubernetes/client-node` for all API calls (list, get, watch)
+- `@kubernetes/client-node` for all API calls (list, get)
 - `child_process.spawn` for `kubectl logs -f` (streaming) and `kubectl describe` (AI context)
-- Default polling: refresh resource lists every 5 seconds
-- Watch API for real-time updates on pods and events
+- **Polling only** (no Watch API): refresh resource lists every 5 seconds. Watch adds complexity (reconnection logic, stale data reconciliation) that isn't justified for a dashboard with a 5s refresh. This can be revisited if polling proves insufficient.
 - Virtual scrolling: only render visible rows for large datasets
 
 ### Resource API Mapping
@@ -238,14 +291,19 @@ Use corresponding `read*` API for specific resources. Related queries use label 
 - **RBAC 403:** "No access" message per resource tab, other tabs unaffected
 - **Stale data:** indicator in status bar if refresh fails, with last-updated timestamp
 - **kubectl not found:** clear error at startup with install instructions
+- **claude not found:** warn at startup, disable AI panel, show message when `a` is pressed
+- **claude errors:** surface stderr in AI panel (auth failures, rate limits, timeouts)
 
 ## Real-World Considerations
 
 - **Multi-container pods:** Log viewer shows container picker when pod has >1 container (sidecars, init containers)
 - **CrashLoopBackOff:** `P` key in log viewer shows previous container logs (`--previous` flag)
-- **Large clusters:** Virtual scrolling for tables with 100s of resources; filter (`/`) narrows the dataset server-side where possible
+- **Large clusters:** Virtual scrolling for tables with 100s of resources. Filter (`/`) is client-side — it filters the already-loaded dataset in memory. K8s field selectors are too limited for general-purpose filtering. Label selectors are used only for scoped queries (e.g., pods belonging to a deployment).
 - **API rate limiting:** Respect k8s API server rate limits; back off on 429 responses
-- **Terminal resize:** Handle SIGWINCH, re-render layout on resize
+- **Terminal resize:** Handle SIGWINCH, re-render layout on resize. Minimum usable size: 80x24. Below that, show a "terminal too small" message.
+- **NO_COLOR support:** Respect the `NO_COLOR` environment variable (https://no-color.org/). When set, disable all color output.
+- **Nodes are cluster-scoped:** The Nodes tab ignores the current namespace selection. Other tabs are namespaced.
+- **Secret redaction:** The YAML sub-tab for Secrets masks `data` values by default, showing `<redacted>`. Press `r` to reveal (with a confirmation prompt). This prevents accidental exposure in screen shares or recordings.
 
 ## Custom Ink Components Required
 
@@ -314,7 +372,29 @@ kubectl create namespace production
 kubectl create deployment nginx --image=nginx -n staging --replicas=3
 kubectl create deployment redis --image=redis -n staging
 kubectl create deployment api --image=nginx -n production --replicas=5
-kubectl create statefulset db --image=postgres -n production
+kubectl apply -n production -f - <<'EOF'
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+spec:
+  serviceName: db
+  replicas: 2
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:16
+        env:
+        - name: POSTGRES_PASSWORD
+          value: testpass
+EOF
 
 # Services, configmaps, secrets
 kubectl expose deployment nginx --port=80 -n staging
@@ -330,3 +410,10 @@ A `scripts/setup-test-cluster.sh` script automates this to provide a realistic t
 - **Build:** `tsup` to bundle to single file
 - **Install:** `npm install -g kdash` or `npx kdash`
 - **Binary field:** `"bin": { "kdash": "./dist/kdash.js" }` in package.json
+
+## Testing Strategy
+
+- **Unit tests:** Jest + `ink-testing-library` for component rendering and interaction tests. Mock `@kubernetes/client-node` responses with fixture data.
+- **Service layer tests:** Mock `child_process.spawn` for kubectl subprocess tests. Fixture JSON responses for each k8s API call.
+- **Integration tests:** Run against a live Minikube cluster using `scripts/setup-test-cluster.sh`. These are opt-in (skipped in CI unless `KUBE_TEST=1` is set).
+- **No e2e TUI tests initially** — interactive terminal testing is fragile. Rely on component-level tests with ink-testing-library and manual testing against Minikube.

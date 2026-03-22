@@ -132,12 +132,18 @@ function AppContent({ client }: { client: KubeClient }) {
   const commandKind = currentTab?.kind ?? '';
   const commandName = lastNav?.resourceName ?? currentRows[state.selectedRow]?.name ?? '';
 
+  // Layout: header (3 rows) + content (dynamic) + footer (1 row)
+  const headerH = 3;
+  const footerH = 1;
+  const bodyH = termRows - headerH - footerH;
+  const tableH = state.panelType ? Math.floor(bodyH * 0.6) : bodyH;
+
   const mainContent = isInDetail && lastNav ? (
     <DetailView
       tabIndex={state.activeTab}
       navigationEntry={lastNav}
       namespace={state.currentNamespace}
-      viewportHeight={state.panelType ? Math.floor(contentHeight * 0.6) : contentHeight}
+      viewportHeight={tableH}
     />
   ) : (
     <ResourceTable
@@ -145,7 +151,7 @@ function AppContent({ client }: { client: KubeClient }) {
       tabIndex={state.activeTab}
       namespace={currentTab?.clusterScoped ? '' : state.currentNamespace}
       selectedRow={state.selectedRow}
-      viewportHeight={state.panelType ? Math.floor(contentHeight * 0.6) : contentHeight}
+      viewportHeight={tableH}
       filterText={state.filterText}
       onRowsLoaded={setCurrentRows}
     />
@@ -155,14 +161,14 @@ function AppContent({ client }: { client: KubeClient }) {
     <LogPanel
       pod={logPodName}
       namespace={state.currentNamespace}
-      viewportHeight={Math.floor(contentHeight * 0.4)}
+      viewportHeight={Math.floor(bodyH * 0.4) - 2}
       isFocused={state.panelFocused}
     />
   ) : state.panelType === 'ai' ? (
     <AiPanel
       describeOutput={describeOutput}
       aiHistory={state.aiHistory}
-      viewportHeight={Math.floor(contentHeight * 0.4)}
+      viewportHeight={Math.floor(bodyH * 0.4) - 2}
       isFocused={state.panelFocused}
       onAddExchange={(q, a) =>
         dispatch({ type: 'ADD_AI_EXCHANGE', exchange: { question: q, answer: a } })
@@ -170,42 +176,63 @@ function AppContent({ client }: { client: KubeClient }) {
     />
   ) : null;
 
+  const panelTitle = state.panelType === 'logs'
+    ? `Logs: ${logPodName}`
+    : state.panelType === 'ai'
+      ? 'AI Assistant'
+      : undefined;
+
   return (
     <Box flexDirection="column" height={termRows}>
+      {/* ── Header Panel ─────────────────────────────────────── */}
       <Breadcrumb
         context={state.currentContext}
         namespace={state.currentNamespace}
         activeTabLabel={currentTab?.label ?? ''}
         navigationStack={state.navigationStack}
+        resourceCount={currentRows.length}
       />
-      {!isInDetail && (
-        <>
+
+      {/* ── Content Panel ────────────────────────────────────── */}
+      <Box
+        flexDirection="column"
+        borderStyle="single"
+        borderColor={T.border}
+        height={bodyH}
+      >
+        {/* Tab bar inside content panel */}
+        {!isInDetail && (
           <TabBar tabs={tabItems} activeIndex={state.activeTab} />
-          <Box paddingX={1}><Text color={T.fgDim}>{'─'.repeat(78)}</Text></Box>
-        </>
-      )}
+        )}
 
-      {state.mode === 'input' && !state.panelType && (
-        <TextInput
-          prompt="Filter:"
-          value={state.filterText}
-          onChange={(text) => dispatch({ type: 'SET_FILTER', text })}
-          onSubmit={() => dispatch({ type: 'SET_MODE', mode: 'normal' })}
-        />
-      )}
+        {/* Filter input */}
+        {state.mode === 'input' && !state.panelType && (
+          <Box paddingX={1}>
+            <TextInput
+              prompt="Filter:"
+              value={state.filterText}
+              onChange={(text) => dispatch({ type: 'SET_FILTER', text })}
+              onSubmit={() => dispatch({ type: 'SET_MODE', mode: 'normal' })}
+            />
+          </Box>
+        )}
 
-      {state.panelType && panelContent ? (
-        <SplitPanel
-          top={mainContent}
-          bottom={panelContent}
-          totalHeight={contentHeight}
-        />
-      ) : (
-        <Box flexDirection="column" height={contentHeight}>
-          {mainContent}
-        </Box>
-      )}
+        {/* Main content area (table or detail) + optional bottom panel */}
+        {state.panelType && panelContent ? (
+          <SplitPanel
+            top={mainContent}
+            bottom={panelContent}
+            bottomTitle={panelTitle}
+            totalHeight={bodyH - (isInDetail ? 2 : 3)}
+          />
+        ) : (
+          <Box flexDirection="column">
+            {mainContent}
+          </Box>
+        )}
+      </Box>
 
+      {/* ── Footer ───────────────────────────────────────────── */}
       <StatusBar
         mode={state.mode}
         statusMessage={state.statusMessage}
@@ -214,6 +241,7 @@ function AppContent({ client }: { client: KubeClient }) {
         panelType={state.panelType}
       />
 
+      {/* ── Overlays ─────────────────────────────────────────── */}
       {state.overlayType === 'namespace' && (
         <NamespacePicker
           namespaces={namespaces}

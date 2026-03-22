@@ -13,29 +13,28 @@ interface CommandOverlayProps {
 }
 
 function getCommands(kind: string, name: string, ns: string): string[] {
+  const k = kind.toLowerCase();
   const common = [
-    `kubectl delete ${kind.toLowerCase()} ${name} -n ${ns}`,
-    `kubectl get ${kind.toLowerCase()} ${name} -n ${ns} -o yaml`,
-    `kubectl describe ${kind.toLowerCase()} ${name} -n ${ns}`,
+    `kubectl describe ${k} ${name} -n ${ns}`,
+    `kubectl get ${k} ${name} -o yaml -n ${ns}`,
+    `kubectl delete ${k} ${name} -n ${ns}`,
   ];
 
-  const k = kind.toLowerCase();
   if (k === 'deployment') return [...common,
-    `kubectl scale deployment ${name} -n ${ns} --replicas=<N>`,
+    `kubectl scale deployment ${name} --replicas=<N> -n ${ns}`,
     `kubectl rollout restart deployment/${name} -n ${ns}`,
-    `kubectl rollout status deployment/${name} -n ${ns}`,
   ];
   if (k === 'statefulset') return [...common,
-    `kubectl scale statefulset ${name} -n ${ns} --replicas=<N>`,
+    `kubectl scale statefulset ${name} --replicas=<N> -n ${ns}`,
     `kubectl rollout restart statefulset/${name} -n ${ns}`,
   ];
   if (k === 'pod') return [...common,
     `kubectl exec -it ${name} -n ${ns} -- /bin/sh`,
-    `kubectl port-forward ${name} -n ${ns} <local>:<remote>`,
-    `kubectl logs ${name} -n ${ns} --tail=100`,
+    `kubectl port-forward ${name} <local>:<remote> -n ${ns}`,
+    `kubectl logs ${name} --tail=100 -n ${ns}`,
   ];
   if (k === 'service') return [...common,
-    `kubectl port-forward svc/${name} -n ${ns} <local>:<remote>`,
+    `kubectl port-forward svc/${name} <local>:<remote> -n ${ns}`,
   ];
   return common;
 }
@@ -47,24 +46,24 @@ export function CommandOverlay({ resourceKind, resourceName, namespace, onClose,
     if (key.escape) { onClose(); return; }
     const num = parseInt(input, 10);
     if (!isNaN(num) && num >= 1 && num <= commands.length) {
-      const success = copyToClipboard(commands[num - 1]);
-      onStatus(success ? `Copied: ${commands[num - 1]}` : 'Clipboard not available');
+      const ok = copyToClipboard(commands[num - 1]);
+      onStatus(ok ? `${T.sym.check} Copied: ${commands[num - 1]}` : `${T.sym.cross} Clipboard unavailable`);
       onClose();
     }
   });
 
   return (
-    <Overlay title={`${resourceKind}/${resourceName}`} width={75}>
+    <Overlay title={`${resourceKind}/${resourceName}`} width={72}>
       <Box flexDirection="column">
+        <Box marginBottom={1}>
+          <Text color={T.fgMuted}>Press number to copy command:</Text>
+        </Box>
         {commands.map((cmd, i) => (
           <Box key={cmd} flexDirection="row">
-            <Text color={T.accent} bold>{`  ${i + 1} `}</Text>
+            <Text color={T.accent} bold>{` ${i + 1} `}</Text>
             <Text color={T.fg}>{cmd}</Text>
           </Box>
         ))}
-      </Box>
-      <Box marginTop={1}>
-        <Text color={T.fgDim}>Press number to copy to clipboard</Text>
       </Box>
     </Overlay>
   );

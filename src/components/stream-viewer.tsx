@@ -23,8 +23,8 @@ export function StreamViewer({ lines, scrollOffset, viewportHeight, title, isLiv
         <Box flexDirection="row" justifyContent="space-between" paddingX={1}>
           <Text color={T.accent} bold>{title}</Text>
           <Box gap={2}>
-            {isLive && !isPaused && <Text color={T.ok}>● live</Text>}
-            {isPaused && <Text color={T.warn}>⏸ paused</Text>}
+            {isLive && !isPaused && <Text color={T.ok}>{T.sym.live} live</Text>}
+            {isPaused && <Text color={T.warn}>{T.sym.pause} paused</Text>}
             <Text color={T.fgDim}>{lines.length} lines</Text>
           </Box>
         </Box>

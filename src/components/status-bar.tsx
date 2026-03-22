@@ -14,13 +14,13 @@ interface StatusBarProps {
 interface Hint { key: string; label: string }
 
 function hints(mode: InputMode, panel: string | null): Hint[] {
-  if (mode === 'input') return [{ key: '↵', label: 'submit' }, { key: 'esc', label: 'cancel' }];
+  if (mode === 'input') return [{ key: '↵', label: 'apply' }, { key: 'esc', label: 'cancel' }];
   if (mode === 'panel') return [
-    { key: 'j/k', label: 'scroll' }, { key: 'g/G', label: 'top/btm' },
+    { key: 'j/k', label: 'scroll' }, { key: 'g/G', label: 'ends' },
     { key: 'f', label: 'expand' }, { key: 'tab', label: 'pane' }, { key: 'esc', label: 'close' },
   ];
   if (mode === 'overlay') return [
-    { key: 'j/k', label: 'nav' }, { key: '↵', label: 'select' }, { key: 'esc', label: 'close' },
+    { key: 'j/k', label: 'nav' }, { key: '↵', label: 'select' }, { key: 'esc', label: 'back' },
   ];
   if (panel) return [
     { key: 'tab', label: 'pane' }, { key: 'f', label: 'expand' }, { key: 'esc', label: 'close' },
@@ -41,7 +41,7 @@ export function StatusBar({ mode, statusMessage, lastRefresh, error, panelType }
   if (error) {
     return (
       <Box paddingX={1}>
-        <Text color={T.err} bold>{'● '}</Text>
+        <Text color={T.err} bold>{T.sym.cross} </Text>
         <Text color={T.err}>{error}</Text>
       </Box>
     );
@@ -50,7 +50,7 @@ export function StatusBar({ mode, statusMessage, lastRefresh, error, panelType }
   if (statusMessage) {
     return (
       <Box paddingX={1}>
-        <Text color={T.warn} bold>{'● '}</Text>
+        <Text color={T.warn}>{T.sym.dot} </Text>
         <Text color={T.warn}>{statusMessage}</Text>
       </Box>
     );
@@ -63,14 +63,14 @@ export function StatusBar({ mode, statusMessage, lastRefresh, error, panelType }
       <Box flexDirection="row">
         {h.map((item, i) => (
           <React.Fragment key={item.key}>
-            <Text color={T.accent}>{item.key}</Text>
-            <Text color={T.fgDim}> {item.label}</Text>
+            <Text color={T.accent} bold>{item.key}</Text>
+            <Text color={T.fgDim}>{' '}{item.label}</Text>
             {i < h.length - 1 && <Text color={T.fgDim}>{'  '}</Text>}
           </React.Fragment>
         ))}
       </Box>
       {lastRefresh !== null && (
-        <Text color={T.fgDim}>{'⟳ '}{clock(lastRefresh)}</Text>
+        <Text color={T.fgDim}>{'↻ '}{clock(lastRefresh)}</Text>
       )}
     </Box>
   );

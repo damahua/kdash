@@ -26,7 +26,7 @@ export function SelectList({ items, selectedIndex, onSelect: _onSelect, title }:
               backgroundColor={sel ? T.bgHighlight : undefined}
               bold={sel}
             >
-              {sel ? ' ▌ ' : '   '}{item}{'  '}
+              {sel ? ` ${T.sym.sel} ` : '   '}{item}{'  '}
             </Text>
           </Box>
         );

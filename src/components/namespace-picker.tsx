@@ -30,8 +30,8 @@ export function NamespacePicker({ namespaces, currentNamespace, onSelect, onClos
   });
 
   return (
-    <Overlay title="Select Namespace">
-      <SelectList items={namespaces} selectedIndex={selectedIndex} onSelect={setSelectedIndex} />
+    <Overlay title="Switch Namespace" width={40}>
+      <SelectList items={namespaces.map(ns => ns === currentNamespace ? `${ns} (current)` : ns)} selectedIndex={selectedIndex} onSelect={setSelectedIndex} />
     </Overlay>
   );
 }

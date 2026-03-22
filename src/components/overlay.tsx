@@ -13,13 +13,13 @@ export function Overlay({ title, children, width }: OverlayProps) {
     <Box
       flexDirection="column"
       borderStyle="round"
-      borderColor={T.border}
+      borderColor={T.accent}
       paddingX={1}
       width={width}
     >
-      <Box marginBottom={1}>
+      <Box marginBottom={1} flexDirection="row" justifyContent="space-between">
         <Text color={T.accent} bold>{title}</Text>
-        <Text color={T.fgDim}>{' · esc to close'}</Text>
+        <Text color={T.fgDim}>esc to close</Text>
       </Box>
       {children}
     </Box>

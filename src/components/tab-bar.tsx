@@ -9,25 +9,23 @@ interface TabBarProps {
 
 export function TabBar({ tabs, activeIndex }: TabBarProps) {
   return (
-    <Box flexDirection="row" paddingX={1} paddingY={0}>
+    <Box flexDirection="row" paddingX={1}>
       {tabs.map((tab, i) => {
-        const isActive = i === activeIndex;
-        if (isActive) {
-          return (
-            <Box key={tab.label} marginRight={0}>
-              <Text color={T.accent} bold>{'['}</Text>
-              <Text backgroundColor={T.bgHighlight} color={T.fgBright} bold>
+        const active = i === activeIndex;
+        return (
+          <Box key={tab.label}>
+            {active ? (
+              <Text>
+                <Text color={T.accent} bold>{T.sym.diamond}</Text>
+                <Text backgroundColor={T.bgHighlight} color={T.fgBright} bold>
+                  {` ${i + 1}:${tab.shortLabel} `}
+                </Text>
+              </Text>
+            ) : (
+              <Text color={T.fgDim}>
                 {` ${i + 1}:${tab.shortLabel} `}
               </Text>
-              <Text color={T.accent} bold>{']'}</Text>
-            </Box>
-          );
-        }
-        return (
-          <Box key={tab.label} marginRight={0}>
-            <Text color={T.fgDim}>
-              {' '}{i + 1}:{tab.shortLabel}{' '}
-            </Text>
+            )}
           </Box>
         );
       })}

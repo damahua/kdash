@@ -12,7 +12,7 @@ interface BreadcrumbProps {
 }
 
 export function Breadcrumb({ context, namespace, activeTabLabel, navigationStack, resourceCount }: BreadcrumbProps) {
-  const crumbs = navigationStack.map(e => e.resourceName);
+  const drillCrumbs = navigationStack.map(e => e.resourceName);
 
   return (
     <Box
@@ -23,23 +23,22 @@ export function Breadcrumb({ context, namespace, activeTabLabel, navigationStack
       justifyContent="space-between"
     >
       <Box flexDirection="row">
-        <Text color={T.accent} bold>{'☸ '}</Text>
+        <Text color={T.accent} bold>{T.sym.helm} </Text>
         <Text color={T.fg} bold>{context}</Text>
-        <Text color={T.fgDim}>{' │ '}</Text>
-        <Text color={T.info}>ns:</Text>
-        <Text color={T.fg} bold>{namespace}</Text>
-        <Text color={T.fgDim}>{' │ '}</Text>
-        <Text color={T.fg}>{activeTabLabel}</Text>
-        {crumbs.map((c, i) => (
+        <Text color={T.fgDim}> {T.sym.bar} </Text>
+        <Text color={T.namespace} bold>{namespace}</Text>
+        <Text color={T.fgDim}> {T.sym.bar} </Text>
+        <Text color={T.fgMuted}>{activeTabLabel}</Text>
+        {drillCrumbs.map((c, i) => (
           <React.Fragment key={i}>
-            <Text color={T.fgDim}>{' › '}</Text>
+            <Text color={T.fgDim}> {T.sym.nav} </Text>
             <Text color={T.fgBright} bold>{c}</Text>
           </React.Fragment>
         ))}
       </Box>
-      <Box>
+      <Box gap={1}>
         {resourceCount !== undefined && resourceCount > 0 && (
-          <Text color={T.fgMuted}>{resourceCount} items</Text>
+          <Text color={T.fgDim}>{resourceCount} items</Text>
         )}
       </Box>
     </Box>

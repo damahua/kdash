@@ -14,8 +14,8 @@ interface ScrollableTableProps {
 function statusColor(value: string): string | undefined {
   const v = value.toLowerCase();
   if (['running', 'ready', 'active', 'available', 'true'].includes(v)) return T.ok;
-  if (['pending', 'terminating', 'warning', 'unknown'].includes(v)) return T.warn;
-  if (['failed', 'crashloopbackoff', 'error', 'notready', 'false', 'imagepullbackoff'].includes(v)) return T.err;
+  if (['pending', 'terminating', 'warning', 'unknown', 'containercreating'].includes(v)) return T.warn;
+  if (['failed', 'crashloopbackoff', 'error', 'notready', 'false', 'imagepullbackoff', 'evicted'].includes(v)) return T.err;
   if (['succeeded', 'completed'].includes(v)) return T.info;
   return undefined;
 }
@@ -58,14 +58,15 @@ export function ScrollableTable({ columns, rows, selectedIndex, viewportHeight, 
     return (
       <Box flexDirection="column" paddingX={2} paddingY={1}>
         <Box flexDirection="row" marginBottom={1}>
+          <Text>{'  '}</Text>
           {columns.map((col, i) => (
             <Box key={col.key} width={widths[i]}>
-              <Text color={T.fgMuted} bold dimColor>{col.label}</Text>
+              <Text color={T.fgDim}>{col.label}</Text>
             </Box>
           ))}
         </Box>
-        <Text color={T.fgDim} italic>
-          {filterText ? `  No matches for "${filterText}"` : '  No resources in this namespace · press n to switch'}
+        <Text color={T.fgDim}>
+          {'  '}No resources in this namespace {T.sym.nav} press <Text color={T.accent} bold>n</Text> to switch
         </Text>
       </Box>
     );
@@ -75,10 +76,10 @@ export function ScrollableTable({ columns, rows, selectedIndex, viewportHeight, 
     <Box flexDirection="column" paddingX={1}>
       {/* Column headers */}
       <Box flexDirection="row" paddingX={1}>
-        <Box width={2}><Text>{' '}</Text></Box>
+        <Box width={3}><Text>{' '}</Text></Box>
         {columns.map((col, i) => (
           <Box key={col.key} width={widths[i]}>
-            <Text color={T.fgMuted} bold>{col.label}</Text>
+            <Text color={T.fgMuted} underline>{col.label.padEnd(widths[i])}</Text>
           </Box>
         ))}
       </Box>
@@ -87,26 +88,25 @@ export function ScrollableTable({ columns, rows, selectedIndex, viewportHeight, 
       {shown.map((row, vi) => {
         const idx = start + vi;
         const sel = idx === selectedIndex;
-        const even = vi % 2 === 0;
 
         return (
           <Box key={row.name + idx} flexDirection="row" paddingX={1}>
-            <Box width={2}>
-              <Text color={sel ? T.accent : undefined} backgroundColor={sel ? T.bgHighlight : undefined}>
-                {sel ? '▸' : ' '}
+            <Box width={3}>
+              <Text color={sel ? T.accent : undefined} backgroundColor={sel ? T.bgHighlight : undefined} bold>
+                {sel ? ` ${T.sym.sel}` : '  '}
               </Text>
             </Box>
             {columns.map((col, ci) => {
               const val = row.cells[col.key] ?? '';
               const sc = cellColor(col.key, val);
 
-              // Status column gets a dot indicator
-              let displayVal = val;
-              if ((col.key === 'status') && sc) {
-                displayVal = `● ${val}`;
+              // Status dot prefix
+              let display = val;
+              if (col.key === 'status' && sc) {
+                display = `${T.sym.dot} ${val}`;
               }
 
-              const color = sel ? T.fgBright : (sc ?? (even ? T.fg : T.fg));
+              const color = sel ? T.fgBright : (sc ?? T.fg);
               return (
                 <Box key={col.key} width={widths[ci]}>
                   <Text
@@ -114,7 +114,7 @@ export function ScrollableTable({ columns, rows, selectedIndex, viewportHeight, 
                     backgroundColor={sel ? T.bgHighlight : undefined}
                     bold={sel && ci === 0}
                   >
-                    {displayVal.slice(0, widths[ci] - 1).padEnd(widths[ci])}
+                    {display.slice(0, widths[ci] - 1).padEnd(widths[ci])}
                   </Text>
                 </Box>
               );
@@ -123,13 +123,13 @@ export function ScrollableTable({ columns, rows, selectedIndex, viewportHeight, 
         );
       })}
 
-      {/* Scroll indicator */}
+      {/* Scroll position */}
       {total > visible && (
         <Box paddingX={2}>
           <Text color={T.fgDim}>
-            {selectedIndex + 1}/{total}
-            {start > 0 ? ' ▲' : '  '}
-            {start + visible < total ? ' ▼' : '  '}
+            {'  '}{selectedIndex + 1}/{total}
+            {start > 0 ? ` ${T.sym.up}` : '  '}
+            {start + visible < total ? ` ${T.sym.down}` : '  '}
           </Text>
         </Box>
       )}

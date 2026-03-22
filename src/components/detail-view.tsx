@@ -1,10 +1,21 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Box, Text, useInput } from 'ink';
 import { TabBar } from './tab-bar.js';
+import { ScrollableTable } from './scrollable-table.js';
 import { useKubeDetail } from '../hooks/use-kube-detail.js';
 import { RESOURCE_TABS } from '../constants.js';
-import type { NavigationEntry } from '../types.js';
+import type { NavigationEntry, ResourceRow } from '../types.js';
+import type { KubeClient } from '../services/kube-client.js';
 import { T } from '../theme.js';
+
+const POD_COLUMNS = [
+  { key: 'name', label: 'NAME' },
+  { key: 'ready', label: 'READY' },
+  { key: 'status', label: 'STATUS' },
+  { key: 'restarts', label: 'RESTARTS' },
+  { key: 'age', label: 'AGE' },
+  { key: 'node', label: 'NODE' },
+];
 
 interface DetailViewProps {
   tabIndex: number;
@@ -12,6 +23,7 @@ interface DetailViewProps {
   namespace: string;
   viewportHeight: number;
   scrollOffset: number;
+  client: KubeClient;
 }
 
 function redactSecretYaml(yaml: string): string {
@@ -49,16 +61,35 @@ export function DetailView({
   namespace,
   viewportHeight,
   scrollOffset,
+  client,
 }: DetailViewProps) {
   const tabConfig = RESOURCE_TABS[tabIndex];
   const { resourceKind, resourceName, subTab } = navigationEntry;
   const [revealed, setRevealed] = useState(false);
+  const [childPods, setChildPods] = useState<ResourceRow[]>([]);
+  const [podsLoading, setPodsLoading] = useState(false);
 
   const { describeOutput, yamlOutput, loading, error } = useKubeDetail(
     resourceKind,
     resourceName,
     namespace,
   );
+
+  // Fetch child pods when on pods sub-tab for Deployments/StatefulSets
+  const activeSubTabKey = tabConfig.subTabs[subTab]?.key ?? tabConfig.subTabs[0]?.key;
+  useEffect(() => {
+    if (activeSubTabKey !== 'pods') return;
+    if (!['Deployment', 'StatefulSet'].includes(resourceKind)) return;
+
+    setPodsLoading(true);
+    client.getResourceLabelSelector(resourceKind, resourceName, namespace).then(async (selector) => {
+      if (selector) {
+        const pods = await client.listPodsByLabel(namespace, selector);
+        setChildPods(pods);
+      }
+      setPodsLoading(false);
+    }).catch(() => setPodsLoading(false));
+  }, [activeSubTabKey, resourceKind, resourceName, namespace, client]);
 
   useInput((input) => {
     if (input === 'r' && tabConfig.key === 'secrets') {
@@ -70,8 +101,6 @@ export function DetailView({
     label: st.label,
     shortLabel: st.label,
   }));
-
-  const activeSubTabKey = tabConfig.subTabs[subTab]?.key ?? tabConfig.subTabs[0]?.key;
 
   // Get all lines for the current sub-tab
   const allLines = useMemo((): string[] => {
@@ -93,7 +122,8 @@ export function DetailView({
       case 'events':
         return extractEvents(describeOutput).split('\n');
       case 'pods':
-        return ['Sub-tab: Pods (use top-level Pods tab to browse)'];
+        // Pods are rendered separately via ScrollableTable, not as text lines
+        return [];
       case 'containers':
         return ['Sub-tab: Containers'];
       case 'endpoints':
@@ -108,6 +138,29 @@ export function DetailView({
   const totalLines = allLines.length;
   const clampedOffset = Math.min(scrollOffset, Math.max(0, totalLines - contentH));
   const visibleLines = allLines.slice(clampedOffset, clampedOffset + contentH);
+
+  // Pods sub-tab: render a scrollable table instead of text
+  if (activeSubTabKey === 'pods') {
+    return (
+      <Box flexDirection="column">
+        <TabBar tabs={subTabConfigs} activeIndex={subTab} />
+        <Box flexDirection="column" marginTop={0}>
+          {podsLoading ? (
+            <Box paddingX={2}><Text color={T.fgDim}>Loading pods…</Text></Box>
+          ) : childPods.length === 0 ? (
+            <Box paddingX={2}><Text color={T.fgDim}>No pods found for this {resourceKind.toLowerCase()}</Text></Box>
+          ) : (
+            <ScrollableTable
+              columns={POD_COLUMNS}
+              rows={childPods}
+              selectedIndex={scrollOffset}
+              viewportHeight={contentH}
+            />
+          )}
+        </Box>
+      </Box>
+    );
+  }
 
   return (
     <Box flexDirection="column">

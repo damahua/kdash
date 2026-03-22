@@ -146,6 +146,7 @@ function AppContent({ client }: { client: KubeClient }) {
       namespace={state.currentNamespace}
       viewportHeight={tableH}
       scrollOffset={state.selectedRow}
+      client={client}
     />
   ) : (
     <ResourceTable

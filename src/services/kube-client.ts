@@ -65,6 +65,52 @@ export class KubeClient {
     }
   }
 
+  // ── Scoped queries ─────────────────────────────────────────────────────────
+
+  async listPodsByLabel(namespace: string, labelSelector: string): Promise<ResourceRow[]> {
+    const res = await this.coreApi.listNamespacedPod({ namespace, labelSelector });
+    return res.items.map((p) => {
+      const containerStatuses = p.status?.containerStatuses ?? [];
+      const containers = p.spec?.containers ?? [];
+      const totalContainers = containers.length;
+      const readyContainers = containerStatuses.filter((cs) => cs.ready).length;
+      const restarts = containerStatuses.reduce((sum, cs) => sum + (cs.restartCount ?? 0), 0);
+      return {
+        name: p.metadata?.name ?? '',
+        namespace: p.metadata?.namespace,
+        raw: p,
+        cells: {
+          name: p.metadata?.name ?? '',
+          ready: `${readyContainers}/${totalContainers}`,
+          status: p.status?.phase ?? 'Unknown',
+          restarts: String(restarts),
+          age: this.formatAge(p.metadata?.creationTimestamp),
+          node: p.spec?.nodeName ?? '',
+        },
+      };
+    });
+  }
+
+  async getResourceLabelSelector(kind: string, name: string, namespace: string): Promise<string | null> {
+    try {
+      if (kind === 'Deployment') {
+        const res = await this.appsApi.readNamespacedDeployment({ name, namespace });
+        const labels = res.spec?.selector?.matchLabels;
+        if (!labels) return null;
+        return Object.entries(labels).map(([k, v]) => `${k}=${v}`).join(',');
+      }
+      if (kind === 'StatefulSet') {
+        const res = await this.appsApi.readNamespacedStatefulSet({ name, namespace });
+        const labels = res.spec?.selector?.matchLabels;
+        if (!labels) return null;
+        return Object.entries(labels).map(([k, v]) => `${k}=${v}`).join(',');
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
   // ── Private list methods ────────────────────────────────────────────────────
 
   private async listDeployments(namespace: string): Promise<ResourceRow[]> {

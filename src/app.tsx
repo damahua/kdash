@@ -36,16 +36,23 @@ export function App({ client, initialContext, aiAvailable }: AppProps) {
     currentContext: initialContext,
     aiAvailable,
   });
+
+  return (
+    <AppContext.Provider value={{ state, dispatch }}>
+      <AppContent client={client} />
+    </AppContext.Provider>
+  );
+}
+
+function AppContent({ client }: { client: KubeClient }) {
+  const { state, dispatch } = React.useContext(AppContext)!;
   const { exit } = useApp();
-  const { columns, rows: termRows } = useTerminalSize();
+  const { rows: termRows } = useTerminalSize();
 
   const [namespaces, setNamespaces] = useState<string[]>([]);
-  // RC-3: track rows loaded by ResourceTable via onRowsLoaded callback
   const [currentRows, setCurrentRows] = useState<ResourceRow[]>([]);
-  // RC-5: store kubectl describe output for AI panel
   const [describeOutput, setDescribeOutput] = useState('');
 
-  // Fetch namespaces on mount and when context changes
   useEffect(() => {
     client.getNamespaces().then(setNamespaces).catch(() => setNamespaces(['default']));
   }, [client, state.currentContext]);
@@ -53,10 +60,8 @@ export function App({ client, initialContext, aiAvailable }: AppProps) {
   const currentTab = RESOURCE_TABS[state.activeTab];
   const isInDetail = state.navigationStack.length > 0;
   const lastNav = state.navigationStack[state.navigationStack.length - 1];
-  // breadcrumb (1) + tabs (1) + status bar (1) = 3 rows overhead
   const contentHeight = termRows - 3;
 
-  // RC-3: handleDrillIn uses currentRows to get the selected resource name
   const handleDrillIn = useCallback(() => {
     const row = currentRows[state.selectedRow];
     if (!row || !currentTab) return;
@@ -68,21 +73,18 @@ export function App({ client, initialContext, aiAvailable }: AppProps) {
         subTab: 0,
       },
     });
-  }, [currentRows, state.selectedRow, currentTab]);
+  }, [currentRows, state.selectedRow, currentTab, dispatch]);
 
-  // RC-4: handleOpenLogs works from top-level, not just detail view
   const handleOpenLogs = useCallback(() => {
     const tabConfig = RESOURCE_TABS[state.activeTab];
     if (!tabConfig) return;
-    // Only open logs for pods
     if (tabConfig.kind !== 'Pod' && !lastNav) {
       dispatch({ type: 'SET_STATUS', message: 'Select a pod to view logs' });
       return;
     }
     dispatch({ type: 'OPEN_PANEL', panelType: 'logs' });
-  }, [state.activeTab, lastNav]);
+  }, [state.activeTab, lastNav, dispatch]);
 
-  // RC-5: handleOpenAi runs kubectl describe before opening the AI panel
   const handleOpenAi = useCallback(() => {
     if (!state.aiAvailable) {
       dispatch({
@@ -96,31 +98,24 @@ export function App({ client, initialContext, aiAvailable }: AppProps) {
     const name = lastNav?.resourceName ?? currentRows[state.selectedRow]?.name;
     if (!name || !tabConfig) return;
 
-    // Run kubectl describe to get resource details for AI context
     const proc = spawn('kubectl', [
-      'describe',
-      tabConfig.kind.toLowerCase(),
-      name,
-      '-n',
-      state.currentNamespace,
+      'describe', tabConfig.kind.toLowerCase(), name,
+      '-n', state.currentNamespace,
     ], { stdio: ['ignore', 'pipe', 'pipe'] });
 
     let output = '';
-    proc.stdout?.on('data', (d: Buffer) => {
-      output += d.toString();
-    });
+    proc.stdout?.on('data', (d: Buffer) => { output += d.toString(); });
     proc.on('close', () => {
       setDescribeOutput(output);
       dispatch({ type: 'OPEN_PANEL', panelType: 'ai' });
     });
-  }, [state.aiAvailable, state.activeTab, state.currentNamespace, currentRows, state.selectedRow, lastNav]);
+  }, [state.aiAvailable, state.activeTab, state.currentNamespace, currentRows, state.selectedRow, lastNav, dispatch]);
 
-  // RC-4: handleOpenCommands works from top-level, not just detail view
   const handleOpenCommands = useCallback(() => {
     const name = lastNav?.resourceName ?? currentRows[state.selectedRow]?.name;
     if (!name) return;
     dispatch({ type: 'OPEN_OVERLAY', overlayType: 'command' });
-  }, [currentRows, state.selectedRow, lastNav]);
+  }, [currentRows, state.selectedRow, lastNav, dispatch]);
 
   useKeybindings({
     maxRows: currentRows.length || 1,
@@ -132,11 +127,7 @@ export function App({ client, initialContext, aiAvailable }: AppProps) {
   });
 
   const tabItems = RESOURCE_TABS.map((t) => ({ label: t.label, shortLabel: t.shortLabel }));
-
-  // Determine pod name for log panel (from detail nav or selected row)
   const logPodName = lastNav?.resourceName ?? currentRows[state.selectedRow]?.name ?? '';
-
-  // RC-4: derive resource info for command overlay from top-level or detail
   const commandKind = currentTab?.kind ?? '';
   const commandName = lastNav?.resourceName ?? currentRows[state.selectedRow]?.name ?? '';
 
@@ -178,74 +169,68 @@ export function App({ client, initialContext, aiAvailable }: AppProps) {
     />
   ) : null;
 
-  // Suppress unused variable warning for columns (used implicitly by layout)
-  void columns;
-
   return (
-    <AppContext.Provider value={{ state, dispatch }}>
-      <Box flexDirection="column" height={termRows}>
-        <Breadcrumb
-          context={state.currentContext}
+    <Box flexDirection="column" height={termRows}>
+      <Breadcrumb
+        context={state.currentContext}
+        namespace={state.currentNamespace}
+        activeTabLabel={currentTab?.label ?? ''}
+        navigationStack={state.navigationStack}
+      />
+      {!isInDetail && <TabBar tabs={tabItems} activeIndex={state.activeTab} />}
+
+      {state.mode === 'input' && !state.panelType && (
+        <TextInput
+          prompt="Filter:"
+          value={state.filterText}
+          onChange={(text) => dispatch({ type: 'SET_FILTER', text })}
+          onSubmit={() => dispatch({ type: 'SET_MODE', mode: 'normal' })}
+        />
+      )}
+
+      {state.panelType && panelContent ? (
+        <SplitPanel
+          top={mainContent}
+          bottom={panelContent}
+          totalHeight={contentHeight}
+        />
+      ) : (
+        <Box flexDirection="column" height={contentHeight}>
+          {mainContent}
+        </Box>
+      )}
+
+      <StatusBar
+        mode={state.mode}
+        statusMessage={state.statusMessage}
+        lastRefresh={state.lastRefresh}
+        error={state.error}
+        panelType={state.panelType}
+      />
+
+      {state.overlayType === 'namespace' && (
+        <NamespacePicker
+          namespaces={namespaces}
+          currentNamespace={state.currentNamespace}
+          onSelect={(ns) => {
+            dispatch({ type: 'SET_NAMESPACE', namespace: ns });
+            dispatch({ type: 'CLOSE_OVERLAY' });
+          }}
+          onClose={() => dispatch({ type: 'CLOSE_OVERLAY' })}
+        />
+      )}
+      {state.overlayType === 'help' && (
+        <HelpOverlay onClose={() => dispatch({ type: 'CLOSE_OVERLAY' })} />
+      )}
+      {state.overlayType === 'command' && commandName && (
+        <CommandOverlay
+          resourceKind={commandKind}
+          resourceName={commandName}
           namespace={state.currentNamespace}
-          activeTabLabel={currentTab?.label ?? ''}
-          navigationStack={state.navigationStack}
+          onClose={() => dispatch({ type: 'CLOSE_OVERLAY' })}
+          onStatus={(msg) => dispatch({ type: 'SET_STATUS', message: msg })}
         />
-        {!isInDetail && <TabBar tabs={tabItems} activeIndex={state.activeTab} />}
-
-        {state.mode === 'input' && !state.panelType && (
-          <TextInput
-            prompt="Filter:"
-            value={state.filterText}
-            onChange={(text) => dispatch({ type: 'SET_FILTER', text })}
-            onSubmit={() => dispatch({ type: 'SET_MODE', mode: 'normal' })}
-          />
-        )}
-
-        {state.panelType && panelContent ? (
-          <SplitPanel
-            top={mainContent}
-            bottom={panelContent}
-            totalHeight={contentHeight}
-          />
-        ) : (
-          <Box flexDirection="column" height={contentHeight}>
-            {mainContent}
-          </Box>
-        )}
-
-        <StatusBar
-          mode={state.mode}
-          statusMessage={state.statusMessage}
-          lastRefresh={state.lastRefresh}
-          error={state.error}
-          panelType={state.panelType}
-        />
-
-        {/* Overlays */}
-        {state.overlayType === 'namespace' && (
-          <NamespacePicker
-            namespaces={namespaces}
-            currentNamespace={state.currentNamespace}
-            onSelect={(ns) => {
-              dispatch({ type: 'SET_NAMESPACE', namespace: ns });
-              dispatch({ type: 'CLOSE_OVERLAY' });
-            }}
-            onClose={() => dispatch({ type: 'CLOSE_OVERLAY' })}
-          />
-        )}
-        {state.overlayType === 'help' && (
-          <HelpOverlay onClose={() => dispatch({ type: 'CLOSE_OVERLAY' })} />
-        )}
-        {state.overlayType === 'command' && commandName && (
-          <CommandOverlay
-            resourceKind={commandKind}
-            resourceName={commandName}
-            namespace={state.currentNamespace}
-            onClose={() => dispatch({ type: 'CLOSE_OVERLAY' })}
-            onStatus={(msg) => dispatch({ type: 'SET_STATUS', message: msg })}
-          />
-        )}
-      </Box>
-    </AppContext.Provider>
+      )}
+    </Box>
   );
 }

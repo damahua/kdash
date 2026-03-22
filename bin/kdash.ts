@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import { execSync } from 'child_process';
 import React from 'react';
 import { render } from 'ink';

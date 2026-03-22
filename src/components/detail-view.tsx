@@ -1,19 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Box, Text, useInput } from 'ink';
 import { TabBar } from './tab-bar.js';
 import { useKubeDetail } from '../hooks/use-kube-detail.js';
 import { RESOURCE_TABS } from '../constants.js';
 import type { NavigationEntry } from '../types.js';
+import { T } from '../theme.js';
 
 interface DetailViewProps {
   tabIndex: number;
   navigationEntry: NavigationEntry;
   namespace: string;
   viewportHeight: number;
+  scrollOffset: number;
 }
 
-// Redact base64-like values in the `data:` block of YAML.
-// Matches lines of the form:   key: <base64value>
 function redactSecretYaml(yaml: string): string {
   let inDataBlock = false;
   return yaml
@@ -24,12 +24,10 @@ function redactSecretYaml(yaml: string): string {
         return line;
       }
       if (inDataBlock) {
-        // Indented key: value pairs inside data block
         const dataFieldMatch = line.match(/^(\s+\S+:\s+)([A-Za-z0-9+/]+=*)(\s*)$/);
         if (dataFieldMatch) {
           return `${dataFieldMatch[1]}<redacted>${dataFieldMatch[3]}`;
         }
-        // Any non-indented line ends the data block
         if (line.length > 0 && !/^\s/.test(line)) {
           inDataBlock = false;
         }
@@ -39,7 +37,6 @@ function redactSecretYaml(yaml: string): string {
     .join('\n');
 }
 
-// Extract the "Events:" section from kubectl describe output.
 function extractEvents(describeOutput: string): string {
   const idx = describeOutput.indexOf('\nEvents:');
   if (idx === -1) return 'No events found.';
@@ -51,10 +48,10 @@ export function DetailView({
   navigationEntry,
   namespace,
   viewportHeight,
+  scrollOffset,
 }: DetailViewProps) {
   const tabConfig = RESOURCE_TABS[tabIndex];
   const { resourceKind, resourceName, subTab } = navigationEntry;
-
   const [revealed, setRevealed] = useState(false);
 
   const { describeOutput, yamlOutput, loading, error } = useKubeDetail(
@@ -63,7 +60,6 @@ export function DetailView({
     namespace,
   );
 
-  // RC-9: toggle secret reveal with 'r' key
   useInput((input) => {
     if (input === 'r' && tabConfig.key === 'secrets') {
       setRevealed((prev) => !prev);
@@ -77,101 +73,57 @@ export function DetailView({
 
   const activeSubTabKey = tabConfig.subTabs[subTab]?.key ?? tabConfig.subTabs[0]?.key;
 
-  function renderSubTabContent() {
-    if (loading) {
-      return (
-        <Box>
-          <Text color="gray">Loading…</Text>
-        </Box>
-      );
-    }
-
-    if (error) {
-      return (
-        <Box>
-          <Text color="red">Error: {error}</Text>
-        </Box>
-      );
-    }
+  // Get all lines for the current sub-tab
+  const allLines = useMemo((): string[] => {
+    if (loading) return ['Loading…'];
+    if (error) return [`Error: ${error}`];
 
     switch (activeSubTabKey) {
-      case 'overview': {
-        const lines = describeOutput.split('\n').slice(0, viewportHeight);
-        return (
-          <Box flexDirection="column">
-            {lines.map((line, i) => (
-              <Text key={i}>{line}</Text>
-            ))}
-          </Box>
-        );
-      }
-
+      case 'overview':
+        return describeOutput.split('\n');
       case 'yaml': {
         const isSecret = tabConfig.key === 'secrets';
-        const displayYaml =
-          isSecret && !revealed ? redactSecretYaml(yamlOutput) : yamlOutput;
-
-        return (
-          <Box flexDirection="column">
-            {isSecret && (
-              <Box marginBottom={1}>
-                <Text color="gray">
-                  {revealed
-                    ? 'Values revealed. Press r to redact.'
-                    : 'Values redacted. Press r to reveal.'}
-                </Text>
-              </Box>
-            )}
-            <Text>{displayYaml}</Text>
-          </Box>
-        );
+        const raw = isSecret && !revealed ? redactSecretYaml(yamlOutput) : yamlOutput;
+        const lines = raw.split('\n');
+        if (isSecret) {
+          lines.unshift(revealed ? '(r to redact)' : '(r to reveal)');
+        }
+        return lines;
       }
-
-      case 'events': {
-        const eventsText = extractEvents(describeOutput);
-        return (
-          <Box flexDirection="column">
-            <Text>{eventsText}</Text>
-          </Box>
-        );
-      }
-
+      case 'events':
+        return extractEvents(describeOutput).split('\n');
       case 'pods':
-        return (
-          <Box>
-            <Text color="gray">Sub-tab: Pods (rendered by parent)</Text>
-          </Box>
-        );
-
+        return ['Sub-tab: Pods (use top-level Pods tab to browse)'];
       case 'containers':
-        return (
-          <Box>
-            <Text color="gray">Sub-tab: Containers (rendered by parent)</Text>
-          </Box>
-        );
-
+        return ['Sub-tab: Containers'];
       case 'endpoints':
-        return (
-          <Box>
-            <Text color="gray">Sub-tab: Endpoints (rendered by parent)</Text>
-          </Box>
-        );
-
+        return ['Sub-tab: Endpoints'];
       default:
-        return (
-          <Box>
-            <Text color="gray">
-              Sub-tab: {activeSubTabKey} (rendered by parent)
-            </Text>
-          </Box>
-        );
+        return [`Sub-tab: ${activeSubTabKey}`];
     }
-  }
+  }, [activeSubTabKey, describeOutput, yamlOutput, loading, error, revealed, tabConfig.key]);
+
+  // Scrolling: use scrollOffset (driven by selectedRow in parent state)
+  const contentH = viewportHeight - 2; // sub-tabs + margin
+  const totalLines = allLines.length;
+  const clampedOffset = Math.min(scrollOffset, Math.max(0, totalLines - contentH));
+  const visibleLines = allLines.slice(clampedOffset, clampedOffset + contentH);
 
   return (
     <Box flexDirection="column">
       <TabBar tabs={subTabConfigs} activeIndex={subTab} />
-      <Box marginTop={1}>{renderSubTabContent()}</Box>
+      <Box flexDirection="column" paddingX={1} marginTop={0}>
+        {visibleLines.map((line, i) => (
+          <Text key={clampedOffset + i} color={loading ? T.fgDim : T.fg}>{line}</Text>
+        ))}
+        {totalLines > contentH && (
+          <Text color={T.fgDim}>
+            {' '}{T.sym.nav} {clampedOffset + 1}-{Math.min(clampedOffset + contentH, totalLines)}/{totalLines}
+            {clampedOffset > 0 ? ` ${T.sym.up}` : '  '}
+            {clampedOffset + contentH < totalLines ? ` ${T.sym.down}` : '  '}
+          </Text>
+        )}
+      </Box>
     </Box>
   );
 }

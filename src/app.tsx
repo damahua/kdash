@@ -61,6 +61,7 @@ function AppContent({ client }: { client: KubeClient }) {
   const currentTab = RESOURCE_TABS[state.activeTab];
   const isInDetail = state.navigationStack.length > 0;
   const lastNav = state.navigationStack[state.navigationStack.length - 1];
+  const detailMaxRows = 500;
   const contentHeight = termRows - 3;
 
   const handleDrillIn = useCallback(() => {
@@ -119,7 +120,7 @@ function AppContent({ client }: { client: KubeClient }) {
   }, [currentRows, state.selectedRow, lastNav, dispatch]);
 
   useKeybindings({
-    maxRows: currentRows.length || 1,
+    maxRows: isInDetail ? detailMaxRows : (currentRows.length || 1),
     onDrillIn: handleDrillIn,
     onOpenLogs: handleOpenLogs,
     onOpenAi: handleOpenAi,
@@ -144,6 +145,7 @@ function AppContent({ client }: { client: KubeClient }) {
       navigationEntry={lastNav}
       namespace={state.currentNamespace}
       viewportHeight={tableH}
+      scrollOffset={state.selectedRow}
     />
   ) : (
     <ResourceTable
